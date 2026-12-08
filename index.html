@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="sv"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FilmWorks lager</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* VOICE: lagret i en filmrental, rakt och snabbt, går att använda med handskar och skanner
+   IDEA: en tejpad case-etikett; svart gaffa, vit text, tally-röd för det som är ute
+   PICTURE: skanningsfältet och packlistan, enheterna som små etikettbrickor
+   COLOUR and TYPE: vitt, kolsvart, tally-röd #E3271B; Archivo + JetBrains Mono för ID
+   LAYOUT: svart toppband med logotypen, vy under; listor i en kolumn, sidopanel från 900px */
+:root{color-scheme:light dark;
+ --bg:light-dark(#F4F4F2,#0F0F0F);--surface:light-dark(#FFFFFF,#1A1A1A);--sunk:light-dark(#E9E9E6,#141414);--line:light-dark(#D6D6D1,#2C2C2C);
+ --ink:light-dark(#111111,#EDEDEA);--muted:light-dark(#5E5E59,#9C9C96);--band:#111111;--band-ink:#FFFFFF;
+ --tally:light-dark(#D9241A,#FF4A3D);--on-tally:#FFFFFF;--ok:light-dark(#1D7A45,#4CC781);--ok-bg:light-dark(#E1F2E7,#13291C);
+ --warn:light-dark(#8F5200,#F2AC47);--warn-bg:light-dark(#FCEFD9,#2C2110);--err:light-dark(#B3261E,#FF6B60);--err-bg:light-dark(#FBE4E2,#311513);
+ --body:"Archivo",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;--r:10px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--body);overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:1180px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left,0px));padding-bottom:56px}
+h1{font:800 clamp(28px,4vw,40px)/1.05 var(--body);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h2{font:700 19px/1.2 var(--body);margin:0}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}.muted{color:var(--muted)}.small{font-size:14px}
+button,.btn{font:600 15px var(--body);min-height:44px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:8px 16px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+button:hover{border-color:var(--ink)}button.primary{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+button.danger{color:var(--err)}button.mini{min-height:34px;padding:4px 10px;font-size:14px}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--tally);outline-offset:2px}
+input,select,textarea{font:16px var(--body);color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px;width:100%}
+textarea{min-height:80px;resize:vertical}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--muted)}
+.empty{padding:28px;border:1.5px dashed var(--line);border-radius:var(--r);color:var(--muted);text-align:center}
+.pill{font:600 13px var(--body);padding:3px 10px;border-radius:999px;background:var(--sunk);color:var(--muted);white-space:nowrap;display:inline-block}
+.pill.ute{background:var(--tally);color:var(--on-tally)}.pill.klar,.pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.warn{background:var(--warn-bg);color:var(--warn)}
+section{margin-top:24px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-weight:600;z-index:20;max-width:90vw}
+.loginwrap{min-height:70vh;display:grid;place-items:center}
+.loginbox{background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:28px;width:min(420px,100%);display:grid;gap:12px}
+.loginbox .err{color:var(--err);min-height:1.4em;margin:0}
+#camwrap{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.88);display:grid;place-items:center;padding:16px}
+.camin{position:relative;width:min(520px,100%);display:grid;gap:12px;justify-items:center;color:#fff;text-align:center}
+.camin video{width:100%;border-radius:12px;background:#000}
+#camtxt{margin:0;font-weight:600;font-size:16px}
+.scanrow button.cam{background:#fff;border-color:#fff;color:#111}
+#lookup button.cam{background:var(--surface);color:var(--ink);border-color:var(--ink)}
+[hidden]{display:none!important}
+#logout{background:transparent;color:#C9C9C4;border-color:#444;min-height:36px;padding:4px 12px;font-size:14px}
+</style>
+</head><body>
+
+<style>
+header{background:var(--band);color:var(--band-ink);padding-top:env(safe-area-inset-top,0px);position:sticky;top:0;z-index:5}
+.bar{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding-block:10px}
+.home{color:#fff;text-decoration:none;display:flex;align-items:center;gap:12px}
+.fwlogo{height:34px;width:auto;display:block;color:#fff}
+.home b{font:600 13px var(--mono);letter-spacing:.06em;border:1.5px solid #fff;border-radius:4px;padding:2px 7px}
+nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+nav a{font:600 15px var(--body);color:#C9C9C4;text-decoration:none;padding:10px 14px;border-radius:999px}
+nav a[aria-current=page]{background:#fff;color:#111}
+@media(max-width:600px){.fwlogo{height:26px}nav{margin-left:0;width:100%}nav a{padding:8px 12px}}
+</style>
+<header><div class="wrap bar" style="padding-bottom:10px">
+  <a class="home" href="#jobb"><svg class="fwlogo" role="img" aria-label="Filmworks.se" xmlns="http://www.w3.org/2000/svg" viewBox="121 2 1360 331"><path fill="currentColor" fill-rule="evenodd" d="M154.3 330.5C139.1 326.2 129.6 317.7 125.1 304.2C119.5 287.7 125.5 267.7 139.9 254.8C152.4 243.6 172.0 241.9 182.6 251.3C186.4 254.6 189.0 258.8 189.0 261.7C189.0 266.4 178.9 282.0 175.9 282.0C175.4 282.0 174.5 280.9 174.0 279.5C172.0 274.1 163.6 275.2 160.7 281.2C157.7 287.4 160.4 292.0 167.1 292.0C179.1 292.0 187.3 282.8 196.5 259.5C203.0 242.7 209.3 226.9 219.4 202.3C224.1 190.7 228.0 180.5 228.0 179.7C228.0 178.7 226.3 178.1 222.3 177.6C214.6 176.7 200.0 171.7 192.0 167.3C178.2 159.6 167.5 145.3 163.4 129.0C161.2 120.5 162.0 101.4 164.8 92.0C176.5 52.6 211.9 21.4 254.0 13.2C270.1 10.0 278.6 9.7 301.0 11.6C329.0 13.8 363.9 14.5 374.2 13.0C383.7 11.6 392.0 8.8 394.5 6.0C397.4 2.8 398.9 3.6 401.7 9.6C403.8 14.3 404.2 16.2 403.8 22.3C402.9 38.3 392.8 48.3 375.0 51.1C365.9 52.5 340.0 51.7 319.0 49.3C310.6 48.3 296.3 47.6 285.0 47.6C266.6 47.6 265.0 47.8 256.7 50.3C227.9 59.2 206.4 79.9 202.9 102.2C200.8 115.5 207.0 127.5 219.1 134.0C224.0 136.6 236.5 140.0 241.0 140.0L244.6 140.0L250.3 124.2C259.3 99.0 260.4 95.1 260.5 87.5C260.5 83.7 260.2 78.6 259.8 76.4L259.0 72.3L267.3 71.6C277.3 70.7 292.1 67.1 304.3 62.6C309.3 60.7 313.7 59.3 314.1 59.5C314.4 59.8 309.6 73.6 303.3 90.2C297.0 106.9 290.6 124.2 289.0 128.8L286.1 137.0L288.7 137.0C294.8 137.0 326.9 125.7 328.6 122.9C329.6 121.2 333.0 122.0 334.5 124.4C335.4 125.7 336.4 130.3 336.8 134.6L337.5 142.5L342.0 142.2C352.7 141.5 368.3 137.7 376.8 133.8C379.1 132.6 381.3 132.0 381.7 132.3C382.0 132.6 373.4 156.8 362.6 186.0C342.9 239.4 341.1 245.7 344.2 248.8C347.4 252.0 355.0 248.6 359.2 242.2C365.2 233.2 363.8 236.8 404.2 129.5C438.7 37.6 437.8 40.5 436.6 32.4L436.1 28.2L442.8 27.5C452.8 26.5 465.4 23.4 475.0 19.5C479.6 17.6 483.6 16.2 483.8 16.4C483.9 16.6 483.2 19.0 482.1 21.8C481.0 24.5 473.6 44.5 465.6 66.2C457.7 87.8 443.6 125.8 434.5 150.5C425.3 175.2 416.8 198.4 415.5 202.0C414.2 205.6 410.7 215.2 407.6 223.5C401.0 240.9 400.0 245.9 402.5 248.3C405.2 251.1 409.5 250.4 413.9 246.4C419.4 241.5 424.7 230.2 439.1 192.5C450.9 161.7 451.4 160.2 451.6 152.0L451.9 143.5L456.7 142.7C467.0 140.9 474.8 138.5 481.8 134.9C490.3 130.5 490.1 130.3 487.0 144.0C485.9 148.7 485.0 153.1 485.0 153.9C485.0 154.6 488.4 152.1 492.5 148.2C501.6 139.5 508.7 134.6 516.3 132.0C525.6 128.7 533.7 129.5 538.9 134.3C542.0 137.2 545.0 143.7 545.0 147.7C545.0 149.4 545.5 151.2 546.0 151.5C546.6 151.9 550.5 149.0 554.6 145.1C571.3 129.5 590.1 125.5 598.9 135.5C607.2 145.0 605.8 160.1 593.8 191.8C590.0 202.1 584.3 217.0 581.3 225.0C574.2 244.1 574.1 250.0 581.1 250.0C585.4 250.0 591.2 244.2 595.8 235.2C598.0 230.9 605.6 212.8 612.6 195.0L625.4 162.5L625.4 152.8L625.5 143.1L631.5 142.5C646.3 140.9 661.4 137.2 669.4 133.0C671.6 131.9 673.5 131.2 673.7 131.4C673.9 131.6 665.0 156.1 654.0 185.9C631.2 247.6 630.6 250.0 639.6 250.0C650.5 250.0 662.6 231.1 680.6 186.0L690.4 161.5L690.4 152.3C690.5 146.8 690.9 143.0 691.5 143.0C692.0 143.0 697.2 142.3 703.0 141.5C715.3 139.8 726.3 136.9 733.0 133.5C735.6 132.2 738.0 131.3 738.3 131.6C738.6 131.9 738.0 134.3 736.9 136.8C728.6 157.5 698.8 240.2 698.7 243.1C698.5 248.0 700.4 250.0 704.9 250.0C712.6 250.0 722.0 242.0 727.8 230.5C730.8 224.4 753.1 166.2 754.7 160.0C755.7 156.5 756.0 152.4 755.6 148.8L755.0 143.2L760.3 142.5C769.9 141.4 778.7 138.9 786.6 135.0C790.9 132.9 794.6 131.3 794.8 131.4C794.9 131.6 790.6 143.6 785.1 158.1C779.7 172.6 771.3 195.1 766.5 208.0C753.3 243.6 744.1 259.5 729.7 271.7C708.3 289.8 671.0 289.1 661.2 270.5C660.4 268.9 659.1 265.8 658.5 263.6L657.4 259.8L652.3 266.2C639.9 282.0 625.6 287.9 610.6 283.6C604.0 281.7 597.0 275.9 594.9 270.7C594.2 269.0 593.5 267.3 593.3 267.1C593.2 266.9 590.2 269.4 586.7 272.7C583.3 276.0 578.0 280.0 575.0 281.6C570.2 284.1 568.4 284.5 561.0 284.5C553.7 284.5 551.8 284.1 547.2 281.7C537.5 276.6 533.3 267.7 534.3 254.2C534.9 245.1 537.4 237.7 549.4 208.9C559.3 185.0 561.1 178.4 558.6 174.5C555.6 170.0 548.6 171.9 543.2 178.7C538.4 184.9 536.0 190.6 521.2 230.5C513.5 251.4 506.1 271.1 504.9 274.2L502.7 280.0L483.9 280.0C473.5 280.0 465.0 279.6 465.0 279.1C465.0 278.3 469.1 267.3 489.0 215.1C500.2 185.5 502.2 178.1 500.1 174.2C497.8 169.9 490.3 172.0 484.8 178.5C481.3 182.6 477.0 192.1 468.9 214.0C464.3 226.4 457.0 246.2 452.5 258.0L444.5 279.5L424.5 279.8C406.3 280.0 404.1 280.2 400.0 282.2C396.5 283.9 393.6 284.4 387.0 284.4C379.4 284.5 377.9 284.1 373.1 281.5C369.5 279.5 366.8 277.1 365.1 274.4C363.7 272.1 362.0 269.4 361.3 268.4C360.3 266.6 359.8 266.9 355.3 271.4C343.1 283.6 332.2 287.4 319.6 283.6C312.1 281.3 307.4 277.5 304.3 271.1C301.9 266.2 301.5 264.4 301.6 257.0C301.7 252.3 302.4 246.0 303.2 243.0C304.0 240.0 311.5 219.8 319.9 198.2C328.3 176.6 334.9 158.3 334.7 157.7C334.5 157.0 333.7 157.7 333.0 159.2C332.2 160.9 330.0 162.6 327.1 163.9C318.9 167.4 298.9 172.8 284.6 175.5C276.9 176.9 270.5 178.2 270.4 178.3C270.3 178.4 262.1 199.7 252.2 225.5C242.3 251.4 232.9 275.5 231.3 279.1C219.1 305.8 202.1 323.6 183.1 329.6C176.2 331.8 160.6 332.3 154.3 330.5ZM796.3 283.6C782.1 279.1 775.0 267.6 775.0 249.0C775.0 221.1 790.7 180.8 810.6 157.4C832.4 131.8 867.2 122.1 883.5 137.1C885.8 139.3 888.8 143.4 890.1 146.3C892.2 150.9 892.5 153.0 892.5 164.0C892.5 178.8 890.8 187.9 884.4 206.8C870.0 249.6 849.3 276.3 825.1 283.4C818.5 285.3 802.3 285.4 796.3 283.6ZM932.5 284.1C916.8 280.0 910.4 266.8 914.1 246.4C914.7 243.2 921.9 223.0 930.2 201.7C938.4 180.3 945.4 161.1 945.7 158.9L946.3 154.9L939.0 155.2L931.8 155.5L929.7 161.0C928.6 164.0 918.3 191.9 907.0 223.0L886.3 279.5L879.0 279.8C872.4 280.1 871.8 279.9 872.3 278.3C872.5 277.3 882.5 250.9 894.5 219.5C924.2 141.5 923.3 144.1 922.8 135.8C922.3 129.3 922.4 129.0 924.5 129.0C925.7 129.0 930.2 128.1 934.5 127.0C938.8 125.9 942.5 125.1 942.6 125.3C942.8 125.5 941.6 129.0 940.0 133.1C938.4 137.1 937.4 140.8 937.8 141.2C939.8 143.1 975.7 137.2 987.9 132.9C990.9 131.9 993.6 131.2 993.8 131.5C994.3 131.9 993.3 134.7 978.5 174.5C952.6 244.3 952.8 243.8 955.0 248.1C955.8 249.4 957.1 250.0 959.7 250.0C962.7 250.0 964.1 249.2 967.4 245.7C973.7 239.1 976.7 232.3 991.3 191.5C998.8 170.6 1011.3 135.7 1019.1 114.0C1044.6 42.7 1044.4 43.4 1044.4 35.3L1044.4 28.1L1051.0 27.5C1060.7 26.5 1073.5 23.4 1082.8 19.6C1087.8 17.6 1091.0 16.7 1091.0 17.4C1091.0 18.1 1084.9 35.0 1077.4 55.1C1056.8 110.6 1042.0 150.9 1042.0 151.6C1042.0 152.0 1044.6 149.8 1047.8 146.8C1067.0 128.6 1084.9 125.0 1095.7 137.3C1097.8 139.7 1099.1 142.4 1099.6 145.6C1102.8 167.1 1087.3 189.3 1055.8 208.4C1052.3 210.5 1052.3 211.1 1055.9 213.1C1059.9 215.4 1062.8 222.3 1065.1 234.6C1067.8 250.0 1070.2 252.5 1077.5 248.0C1084.7 243.5 1090.6 231.7 1107.5 187.5C1112.8 173.8 1117.7 160.9 1118.4 159.0C1119.2 157.1 1120.9 152.3 1122.4 148.5C1130.2 127.5 1153.9 112.4 1175.8 114.3C1185.2 115.1 1191.2 117.5 1196.9 122.6C1202.7 127.9 1205.7 133.5 1206.6 141.0C1207.4 147.8 1205.8 153.9 1202.3 158.1C1196.8 164.6 1185.7 167.0 1179.3 163.0C1176.2 161.2 1176.1 160.9 1176.7 156.1C1177.2 151.5 1177.0 150.9 1174.2 148.1C1170.1 143.9 1165.3 143.9 1160.8 147.9C1157.6 150.7 1157.5 151.2 1157.5 158.2C1157.5 165.3 1157.8 166.0 1165.2 181.5C1174.9 201.7 1177.0 209.0 1177.7 224.6C1178.3 238.6 1177.4 244.1 1172.4 254.6C1168.4 263.2 1158.2 273.3 1149.5 277.5C1129.7 286.8 1108.8 283.4 1094.3 268.4L1087.9 261.7L1084.2 266.1C1073.8 278.5 1064.8 284.2 1054.5 284.8C1049.4 285.1 1047.7 284.8 1043.0 282.3C1038.4 279.8 1037.1 278.5 1034.5 273.5L1031.5 267.6L1031.4 249.1C1031.3 226.0 1030.2 222.9 1022.2 223.0C1015.9 223.1 1015.2 224.2 1004.5 252.6L994.5 279.5L976.2 279.6C959.7 279.8 957.4 280.0 952.7 282.0C947.1 284.4 937.4 285.4 932.5 284.1ZM1397.4 282.6C1389.4 279.7 1386.0 277.4 1379.5 271.1C1374.0 265.6 1369.5 258.1 1366.4 249.0C1364.9 244.6 1364.5 240.6 1364.5 228.5C1364.6 215.3 1364.9 212.3 1367.3 204.0C1377.3 168.4 1394.9 144.6 1418.6 134.7C1441.2 125.2 1462.8 130.6 1470.1 147.7C1472.7 153.8 1472.7 168.5 1470.1 176.1C1462.9 197.3 1445.4 214.4 1421.2 224.1L1413.0 227.4L1408.5 225.2C1402.4 222.3 1401.0 222.4 1401.0 225.8C1401.0 230.1 1402.7 235.2 1405.8 240.0C1413.6 252.3 1434.9 254.6 1450.3 244.8C1456.1 241.1 1463.6 232.9 1466.3 227.2C1467.5 224.9 1468.8 223.0 1469.4 223.0C1470.7 223.0 1479.9 229.3 1480.0 230.3C1480.0 230.7 1478.8 233.4 1477.4 236.3C1465.7 259.6 1445.2 278.6 1426.4 283.4C1417.3 285.8 1404.9 285.4 1397.4 282.6ZM1286.5 281.8C1278.8 280.4 1269.9 275.6 1264.0 269.8C1258.7 264.6 1253.0 254.5 1253.0 250.3C1253.0 247.6 1259.4 230.0 1275.9 187.0C1282.6 169.7 1289.2 152.4 1290.6 148.7C1301.4 120.3 1337.5 105.4 1361.5 119.4C1371.8 125.5 1377.6 140.4 1374.0 151.6C1370.7 161.9 1358.4 167.7 1348.5 163.6C1345.0 162.1 1345.0 162.0 1345.0 156.0C1345.0 150.9 1344.6 149.5 1342.5 147.5C1337.4 142.4 1328.4 145.2 1326.0 152.6C1324.0 158.7 1325.4 164.1 1332.8 179.7C1341.1 197.0 1343.4 203.6 1345.5 215.5C1347.4 226.4 1347.4 230.8 1345.5 240.5C1343.5 251.0 1338.8 260.0 1331.5 267.4C1324.3 274.7 1317.8 278.4 1307.4 281.0C1299.1 283.1 1294.4 283.3 1286.5 281.8ZM1210.1 274.3C1200.6 269.6 1199.8 256.9 1208.1 244.0C1215.5 232.5 1227.0 224.0 1235.2 224.0C1239.8 224.0 1245.0 226.9 1247.8 231.0C1254.8 241.4 1243.9 265.9 1228.8 273.4C1222.7 276.5 1215.2 276.8 1210.1 274.3ZM824.8 249.0C831.5 244.9 838.8 230.4 848.1 202.8C858.2 172.8 858.5 164.0 849.8 164.0C843.1 164.0 834.9 176.6 824.0 204.0C813.8 229.5 810.2 243.8 812.9 248.8C814.4 251.7 820.3 251.8 824.8 249.0ZM1131.0 246.8C1137.1 242.6 1138.5 239.7 1138.5 231.1C1138.5 223.6 1138.3 223.1 1130.8 207.5C1126.6 198.7 1122.9 190.6 1122.6 189.6C1122.2 188.4 1121.6 188.0 1121.0 188.6C1120.5 189.1 1116.9 198.1 1113.0 208.4C1105.5 228.6 1104.7 233.4 1107.6 239.6C1111.5 247.8 1123.9 251.6 1131.0 246.8ZM1298.6 247.4C1302.2 245.7 1306.2 239.8 1307.4 234.6C1308.6 229.6 1306.2 221.9 1298.5 206.0C1294.4 197.5 1291.0 190.0 1291.0 189.2C1291.0 188.4 1290.5 188.0 1289.8 188.2C1288.2 188.8 1274.0 227.8 1274.0 231.8C1274.0 236.7 1276.3 241.4 1280.4 244.6C1286.2 249.2 1292.6 250.2 1298.6 247.4ZM1030.6 202.4C1044.9 197.0 1054.0 187.6 1054.0 178.2C1054.0 173.5 1052.6 172.0 1048.3 172.0C1043.5 172.0 1040.0 174.1 1034.2 180.5C1030.6 184.4 1028.3 188.3 1026.1 194.0C1023.3 201.2 1022.4 205.0 1023.4 205.0C1023.6 205.0 1026.8 203.8 1030.6 202.4ZM1415.0 198.9C1429.8 191.5 1442.0 176.7 1442.2 166.1C1442.3 160.9 1440.7 159.0 1436.1 159.0C1426.3 159.0 1415.3 171.7 1407.6 191.7C1405.6 196.8 1404.0 201.4 1404.0 202.0C1404.0 203.8 1406.6 203.1 1415.0 198.9ZM362.7 121.6C352.6 118.8 345.0 108.7 345.0 98.1C345.1 75.9 370.8 65.0 386.8 80.3C393.8 87.0 396.2 95.5 393.5 104.5C389.7 117.6 375.9 125.3 362.7 121.6Z"/></svg><b>LAGER</b></a>
+  <nav><a href="#jobb" id="nav-jobb">Jobb</a><a href="#utrustning" id="nav-utr">Utrustning</a><a href="#etiketter" id="nav-etk">Etiketter</a><button id="logout" type="button" hidden>Logga ut</button></nav>
+</div></header>
+
+<style>
+.newjob{display:grid;grid-template-columns:2fr 1fr 1.4fr auto;gap:8px;margin-top:16px}
+.jobs{display:grid;gap:8px;margin-top:12px}
+.jobrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--surface);border:1.5px solid var(--line);border-radius:var(--r);padding:16px 18px;text-decoration:none;color:inherit}
+.jobrow:hover{border-color:var(--ink)}
+.prog{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.jobhead{display:flex;gap:12px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-top:20px}
+.modes{display:inline-flex;background:var(--sunk);border-radius:10px;padding:3px;gap:2px}
+.modes button{border:0;background:transparent;color:var(--muted)}
+.modes button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.scanbox{margin-top:16px;background:var(--band);border-radius:14px;padding:14px;display:grid;gap:10px;color:#fff}
+.scanbox .hint{font-size:14px;color:#C9C9C4}
+.scanrow{display:flex;gap:8px}
+.scanrow input{flex:1;font:700 24px var(--mono);letter-spacing:.05em;text-transform:uppercase;background:#fff;color:#111;border-color:#fff}
+.scanrow button{background:var(--tally);border-color:var(--tally);color:#fff}
+.fb{min-height:54px;border-radius:10px;padding:10px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#222;color:#C9C9C4}
+.fb.ok{background:var(--ok-bg);color:var(--ok)}.fb.warn{background:var(--warn-bg);color:var(--warn)}.fb.err{background:var(--err-bg);color:var(--err)}
+.fb strong{font:700 18px var(--mono)}.fb .grow{flex:1;min-width:180px}
+.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
+.stat{background:var(--surface);border:1.5px solid var(--line);border-radius:var(--r);padding:12px 14px;font-size:14px;color:var(--muted)}
+.stat b{display:block;font:800 clamp(22px,3vw,30px)/1.1 var(--body);color:var(--ink);font-variant-numeric:tabular-nums}
+.meter{height:6px;background:var(--sunk);border-radius:6px;overflow:hidden;margin-top:8px}.meter i{display:block;height:100%;background:var(--tally)}
+.cols{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:24px;align-items:start}
+.cat{margin-top:18px}.cat>h2{font-size:15px;color:var(--muted);font-weight:600}
+.prod{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-top:1.5px solid var(--line)}
+.prod .name{font-weight:600}.prod .note{grid-column:1/-1;font-size:14px;color:var(--muted)}
+.prod .count{font:700 14px var(--mono);color:var(--muted);white-space:nowrap}
+.prod.done .count{color:var(--ok)}.prod.missing .count{color:var(--warn)}
+.units{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.unit{font:700 13px var(--mono);min-height:34px;padding:4px 9px;border-radius:6px;border:1.5px dashed var(--line);background:transparent;color:var(--muted)}
+.unit.ut{border:1.5px solid var(--tally);background:var(--tally);color:var(--on-tally)}
+.unit.in{border:1.5px solid var(--ok);background:var(--ok-bg);color:var(--ok)}
+.unit.flash{animation:fl .9s ease-out}@keyframes fl{0%{transform:scale(1.2)}100%{transform:scale(1)}}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--muted);margin-top:12px}
+.legend i{width:14px;height:14px;border-radius:4px;display:inline-block;vertical-align:-2px;margin-right:6px}
+.side{background:var(--surface);border:1.5px solid var(--line);border-radius:var(--r);padding:14px;position:sticky;top:90px;margin-top:18px}
+.addlist{max-height:420px;overflow:auto;margin-top:8px}
+.addrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.log{margin-top:12px;font-size:14px;display:grid;gap:4px}.log div{display:flex;gap:8px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:24px;align-items:center}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}.side{position:static}.newjob{grid-template-columns:1fr 1fr}.newjob>:first-child{grid-column:1/-1}}
+@media(max-width:600px){.summary{gap:6px}.stat{padding:10px}.modes{width:100%}.modes button{flex:1;padding:8px 6px}}
+</style>
+
+<style>
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.filters input{flex:2 1 220px}.filters select{flex:1 1 160px;width:auto}
+.plist{margin-top:14px;display:grid;gap:8px}
+.pcard{background:var(--surface);border:1.5px solid var(--line);border-radius:var(--r);padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;text-decoration:none;color:inherit}
+.pcard:hover{border-color:var(--ink)}
+.pcard .sub{font-size:14px;color:var(--muted)}
+.pcard .right{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:start}
+.detail{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;margin-top:18px;align-items:start}
+.card{background:var(--surface);border:1.5px solid var(--line);border-radius:var(--r);padding:16px}
+dl.meta{display:grid;grid-template-columns:11em minmax(0,1fr);gap:8px 14px;margin:0;font-size:15px}
+dl.meta dt{color:var(--muted)}dl.meta dd{margin:0;overflow-wrap:anywhere}
+.ulist{display:grid;gap:6px;margin-top:10px}
+.urow{display:grid;grid-template-columns:7.5em minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border-radius:8px;background:var(--sunk);text-decoration:none;color:inherit}
+.urow[aria-current=true]{outline:2px solid var(--tally)}
+.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.formgrid .wide{grid-column:1/-1}
+.tag{font:800 44px/1 var(--mono);letter-spacing:.02em}
+.hist{display:grid;gap:6px;margin-top:8px;font-size:15px}
+@media(max-width:900px){.detail{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){dl.meta{grid-template-columns:minmax(0,1fr);gap:2px}dl.meta dd{margin-bottom:8px}.formgrid{grid-template-columns:minmax(0,1fr)}.urow{grid-template-columns:6.5em minmax(0,1fr)}.urow>:last-child{grid-column:1/-1}}
+</style>
+
+<style>
+.lbls{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:14px}
+.lbl{background:#fff;color:#111;border:1px solid #CFCFCA;border-radius:6px;aspect-ratio:50/30;display:grid;grid-template-columns:40% minmax(0,1fr);gap:12px;padding:8px;align-items:center}
+.lbl .qr svg{width:100%;height:auto;display:block}
+.lbl .txt{display:grid;gap:4px;align-content:center}
+.lbl .fwlogo{color:#111;height:auto;width:100%}
+.lbl .id{font:800 26px/1 var(--body)}.lbl .nm{font:700 15px/1.1 var(--body);letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.lbl.done{opacity:.45}
+pre.csv{background:var(--sunk);border-radius:8px;padding:12px;max-height:220px;overflow:auto;font:13px/1.45 var(--mono);margin:10px 0 0}
+</style>
+
+<main class="wrap" id="view"><section class="empty">Laddar lagret…</section></main>
+<div class="toast" id="toast" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LOGO=document.querySelector(".home .fwlogo").outerHTML;
+const CATORDER=["Armatur","Ljusformning","Ljusstyrning","Trådlös DMX","Dimmer","Kabel och adapter","Kraft","Stativ och grip","Bild","Ljud","Förbrukning","Verktyg","Övrigt"];
+const STATUSES=["Inlevererad i lager","Eget lager","Levererad","Beställd","Stäms av","Ej beställd","Ej köpt (uppskattat)"];
+const HOME=new Set(["Inlevererad i lager","Eget lager","Levererad"]);
+const FIELDS=[ // produktmetadata: nyckel, etikett, typ
+ ["kategori","Kategori"],["status","Status"],["leverantor","Leverantör"],["order","Order / faktura"],["levArtnr","Lev. art.nr"],["tillvArtnr","Tillv. art.nr"],["ean","EAN"],
+ ["apris","À-pris exkl. moms","num"],["vikt","Vikt kg (hela raden)","num"],["ursprung","Ursprungsland"],["carnet","Carnet nr"],["effekt","Effekt"],["strom","Ström och anslutning","long"],
+ ["styrning","Styrning och signal","long"],["teknik","Teknisk data","long"],["medfoljer","Medföljer","long"],["lank","Länk till filmworks.se"],["projekt","Projekt"],["anteckning","Anteckning","long"]];
+let db=null,canWrite=true,ready={p:false,i:false,j:false};
+const prods=new Map(),items=new Map(),jobs=new Map();
+let mode=null,jobOpen=null,lastFlash=null,view="";const scanLog=[];
+
+/* skrivkö per dokument */
+const chains={};
+function write(path,fn){const p=(chains[path]||Promise.resolve()).then(fn).catch(e=>{if(e&&(e.error==="badcode"||e.error==="locked"))return;toast("Kunde inte spara"+(e&&e.message?": "+e.message:". Kontrollera uppkopplingen."));throw e});chains[path]=p.catch(()=>{});return p}
+const upd=(path,d)=>write(path,()=>db.doc(path).update(d));
+const put=(path,d)=>write(path,()=>db.doc(path).set(d));
+let tt;function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2800)}
+let ac=null;function beep(k){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.frequency.value=k==="ok"?1320:k==="warn"?660:220;o.type=k==="err"?"square":"sine";const d=k==="ok"?.12:.35;g.gain.setValueAtTime(.12,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+
+/* hjälpare */
+function normalize(raw){let s=String(raw).trim();const h=s.indexOf("#");if(/^https?:/i.test(s)&&h>=0)s=s.slice(h+1);s=decodeURIComponent(s).toUpperCase();let m=s.match(/^FW\W?(\d{1,4})$/);if(m)return"FW-"+m[1].padStart(4,"0");m=s.match(/^(\d{1,4})$/);if(m)return"FW-"+m[1].padStart(4,"0");return s}
+const on=(m,id)=>!!(m&&m[id]);
+const listIds=j=>Object.keys(j.lista||{}).filter(k=>j.lista[k]).sort();
+function stats(j){const ids=listIds(j),ut=ids.filter(i=>on(j.ut,i)),inn=ut.filter(i=>on(j.in,i));return{ids,ut,inn}}
+function whereOut(id,except){for(const[jid,j]of jobs){if(jid===except||j.status==="klar")continue;if(on(j.ut,id)&&!on(j.in,id))return{jid,j}}return null}
+const prodOf=id=>{const it=items.get(id);return it?prods.get(it.produkt)||{}:{}};
+const itemName=id=>{const it=items.get(id);return it?(prodOf(id).namn||it.benamning):"Okänd"};
+function unitLabel(id){const it=items.get(id);if(!it)return"";if(it.parti)return` (påse, ${it.parti} st)`;return it.antal>1?` (${it.enhet}/${it.antal})`:""}
+const fmtTime=t=>new Date(t).toLocaleTimeString("sv-SE",{hour:"2-digit",minute:"2-digit"});
+const fmtDate=s=>s?new Date(s+"T12:00").toLocaleDateString("sv-SE",{day:"numeric",month:"short",year:"numeric"}):"";
+const kr=v=>v==null||v===""?"":Number(v).toLocaleString("sv-SE",{maximumFractionDigits:2})+" kr";
+const STATUS={planerad:"Planerad",ute:"Ute",klar:"Klar"};
+const catSort=(a,b)=>{const ia=CATORDER.indexOf(a),ib=CATORDER.indexOf(b);return(ia<0?99:ia)-(ib<0?99:ib)||a.localeCompare(b,"sv")};
+const allCats=()=>[...new Set([...prods.values()].map(p=>p.kategori||"Övrigt"))].sort(catSort);
+const unitsOf=pid=>[...items.entries()].filter(([,it])=>it.produkt===pid).map(([id])=>id).sort();
+function nextIds(n){let max=0;for(const id of items.keys()){const m=id.match(/^FW-(\d+)$/);if(m)max=Math.max(max,+m[1])}return Array.from({length:n},(_,k)=>"FW-"+String(max+1+k).padStart(4,"0"))}
+function nextPid(){let max=0;for(const id of prods.keys()){const m=id.match(/^p(\d+)$/);if(m)max=Math.max(max,+m[1])}return"p"+String(max+1).padStart(3,"0")}
+function statusPill(s){if(!s)return"";const cls=HOME.has(s)?"ok":/Beställd/.test(s)&&!/Ej/.test(s)?"":"warn";return`<span class="pill ${cls}">${esc(s)}</span>`}
+
+/* routing */
+function route(){
+  if(!CODE)return;
+  const h=decodeURIComponent(location.hash.replace("#",""));
+  ["nav-jobb","nav-utr","nav-etk"].forEach(n=>$("#"+n).removeAttribute("aria-current"));
+  if(h.startsWith("job-")){const id=h.slice(4);view="job";if(jobOpen!==id){jobOpen=id;mode=null;buildJob()}else updateJob();return}
+  jobOpen=null;
+  if(/^fw-\d+$/i.test(h)){view="item";$("#nav-utr").setAttribute("aria-current","page");renderDetail(h.toUpperCase());return}
+  if(h==="ny-produkt"){view="new";$("#nav-utr").setAttribute("aria-current","page");renderNew();return}
+  if(h==="utrustning"){view="reg";$("#nav-utr").setAttribute("aria-current","page");renderRegister();return}
+  if(h==="etiketter"){view="lbl";$("#nav-etk").setAttribute("aria-current","page");renderLabels();return}
+  view="jobs";$("#nav-jobb").setAttribute("aria-current","page");renderJobs();
+}
+addEventListener("hashchange",()=>{route();scrollTo(0,0)});
+function refresh(){
+  if(view==="job")updateJob();else if(view==="reg")updateRegister();else if(view==="jobs")renderJobs();
+  else if(view==="item"&&!document.activeElement.closest("form"))renderDetail(location.hash.slice(1).toUpperCase());
+  else if(view==="lbl")updateLabels();
+}
+
+/* ---------- jobb ---------- */
+function renderJobs(){
+  const list=[...jobs.entries()].sort((a,b)=>{const o={ute:0,planerad:1,klar:2};return(o[a[1].status]??1)-(o[b[1].status]??1)||String(b[1].datum||"").localeCompare(String(a[1].datum||""))});
+  const rows=list.map(([id,j])=>{const s=stats(j),miss=j.status!=="planerad"?s.ut.length-s.inn.length:0;
+    return`<a class="jobrow" href="#job-${esc(id)}"><div><div style="font-weight:700;font-size:18px">${esc(j.namn||"Namnlöst jobb")}</div><div class="muted small">${esc([fmtDate(j.datum),j.plats].filter(Boolean).join(" · "))}</div></div>
+    <div class="prog"><span class="pill mono">${s.ut.length}/${s.ids.length} packat</span>${j.status==="ute"&&miss>0?`<span class="pill warn mono">${miss} ej åter</span>`:""}<span class="pill ${j.status==="ute"?"ute":j.status==="klar"?"klar":""}">${STATUS[j.status]||"Planerad"}</span></div></a>`}).join("");
+  $("#view").innerHTML=`<section><h1>Jobb och produktioner</h1>
+    <p class="muted" style="margin:6px 0 0">Planera tekniken till en produktion, skanna QR-etiketterna när ni packar och när allt kommer tillbaka.</p>
+    <form class="newjob" id="nj"><input id="nj-namn" placeholder="Produktion, t.ex. EOTB 2027" required aria-label="Jobbnamn"><input id="nj-datum" type="date" aria-label="Datum"><input id="nj-plats" placeholder="Plats" aria-label="Plats"><button class="primary" type="submit" ${canWrite?"":"disabled"}>Skapa jobb</button></form></section>
+    <section>${!ready.j?`<div class="empty">Hämtar jobb…</div>`:rows?`<div class="jobs">${rows}</div>`:`<div class="empty">Inga jobb ännu.</div>`}</section>`;
+  $("#nj").addEventListener("submit",async e=>{e.preventDefault();const namn=$("#nj-namn").value.trim();if(!namn)return;const id="j"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    try{await put("jobs/"+id,{namn,datum:$("#nj-datum").value||"",plats:$("#nj-plats").value.trim(),status:"planerad",skapad:Date.now(),lista:{},ut:{},in:{},noter:{}});location.hash="job-"+id}catch(e){}});
+}
+const HINTS={plan:"Planera: varje skanning lägger enheten i packlistan",ut:"Packa ut: skanna allt som lastas. Det som saknas syns nedan",in:"Packa in: skanna allt som kommer tillbaka"};
+function buildJob(){
+  const j=jobs.get(jobOpen),v=$("#view");
+  if(!j){v.innerHTML=ready.j?`<section class="empty">Jobbet finns inte. <a href="#jobb">Till jobben</a></section>`:`<section class="empty">Hämtar jobb…</section>`;return}
+  if(!mode)mode=listIds(j).length?(j.status==="ute"?"in":"ut"):"plan";
+  v.innerHTML=`<div class="jobhead"><div><a href="#jobb" class="muted" style="text-decoration:none">← Alla jobb</a><h1 id="jh-namn" style="margin-top:6px"></h1><div class="muted" id="jh-meta"></div></div>
+    <div class="modes" role="group" aria-label="Läge"><button data-m="plan">Planera</button><button data-m="ut">Packa ut</button><button data-m="in">Packa in</button></div></div>
+    <div class="scanbox"><div class="hint" id="modehint"></div><form class="scanrow" id="scanform" autocomplete="off"><input id="scan" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="FW-0012" aria-label="Skanna QR-kod"><button type="submit">OK</button><button type="button" class="cam" id="cambtn" aria-label="Skanna med kameran">Kamera</button></form><div class="fb" id="fb"><span>Väntar på skanning.</span></div></div>
+    <div class="summary" id="summary"></div>
+    <div class="cols"><div id="plist"></div>
+      <aside class="side"><h2>Lägg till utrustning</h2><p class="muted small" style="margin:4px 0 8px">Sök i lagret eller skanna i läget Planera.</p><input id="addq" placeholder="Sök, t.ex. PavoSlim eller Kupo" aria-label="Sök utrustning"><div class="addlist" id="addlist"></div><div class="log" id="log"></div></aside></div>
+    <div class="tools"><label class="muted small" for="jstatus">Status</label><select id="jstatus" style="width:auto"><option value="planerad">Planerad</option><option value="ute">Ute</option><option value="klar">Klar</option></select>
+      <button id="copy">Kopiera packlista</button><a class="btn" href="#etiketter" id="tolbl">Etiketter för jobbet</a><span style="flex:1"></span><button class="danger" id="del">Ta bort jobb</button>
+      <span id="delconf" hidden><span class="muted small">Säker?</span> <button class="danger" id="delyes">Ja, ta bort</button> <button id="delno">Avbryt</button></span></div>`;
+  v.querySelectorAll(".modes button").forEach(b=>b.addEventListener("click",()=>{mode=b.dataset.m;updateJob();$("#scan").focus()}));
+  $("#cambtn").addEventListener("click",()=>startCam(c=>{handleScan(c);const n=normalize(c);$("#camtxt").textContent=items.has(n)?n+" · "+itemName(n):"Okänd kod"}));
+  $("#scanform").addEventListener("submit",e=>{e.preventDefault();const val=$("#scan").value;$("#scan").value="";if(val.trim())handleScan(val)});
+  $("#addq").addEventListener("input",renderAdd);
+  $("#jstatus").addEventListener("change",e=>upd("jobs/"+jobOpen,{status:e.target.value}).catch(()=>{}));
+  $("#copy").addEventListener("click",copyList);
+  $("#tolbl").addEventListener("click",()=>{lblFilter="job:"+jobOpen});
+  $("#del").addEventListener("click",()=>{$("#del").hidden=true;$("#delconf").hidden=false});
+  $("#delno").addEventListener("click",()=>{$("#del").hidden=false;$("#delconf").hidden=true});
+  $("#delyes").addEventListener("click",()=>{const id=jobOpen;write("jobs/"+id,()=>db.doc("jobs/"+id).delete()).then(()=>{location.hash="jobb";toast("Jobbet togs bort")}).catch(()=>{})});
+  $("#plist").addEventListener("click",e=>{const b=e.target.closest(".unit");if(b)toggleUnit(b.dataset.id)});
+  updateJob();setTimeout(()=>$("#scan").focus(),0);
+}
+function updateJob(){
+  const j=jobs.get(jobOpen);if(!j||!$("#plist")){buildJob();return}
+  $("#jh-namn").textContent=j.namn||"Namnlöst jobb";$("#jh-meta").textContent=[fmtDate(j.datum),j.plats].filter(Boolean).join(" · ");
+  document.querySelectorAll(".modes button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.m===mode)));
+  $("#modehint").textContent=HINTS[mode];if(document.activeElement!==$("#jstatus"))$("#jstatus").value=j.status||"planerad";
+  const s=stats(j),n=s.ids.length,pct=(a,b)=>b?Math.round(a/b*100):0;
+  const notHome=s.ids.filter(i=>!HOME.has(prodOf(i).status)).length;
+  $("#summary").innerHTML=`<div class="stat">Packlista<b>${n}</b>${notHome?`<span style="color:var(--warn)">${notHome} ej i lager än</span>`:"etiketter"}</div>
+    <div class="stat">Packat<b>${s.ut.length}<span class="muted" style="font-size:16px"> / ${n}</span></b><div class="meter"><i style="width:${pct(s.ut.length,n)}%"></i></div></div>
+    <div class="stat">Tillbaka<b>${s.inn.length}<span class="muted" style="font-size:16px"> / ${s.ut.length}</span></b><div class="meter"><i style="width:${pct(s.inn.length,s.ut.length)}%;background:var(--ok)"></i></div></div>`;
+  if(!n){$("#plist").innerHTML=`<div class="empty" style="margin-top:18px">Packlistan är tom. Välj <b>Planera</b> och skanna etiketterna, eller lägg till från lagret.</div>`;renderAdd();return}
+  const groups={};
+  for(const id of s.ids){const it=items.get(id)||{produkt:"?"},p=prods.get(it.produkt)||{namn:it.benamning||"Okänd enhet",kategori:"Övrigt",nr:9999},k=p.kategori||"Övrigt";
+    (groups[k]||={});(groups[k][it.produkt]||={p,pid:it.produkt,ids:[]}).ids.push(id)}
+  let html="";
+  for(const c of Object.keys(groups).sort(catSort)){
+    html+=`<div class="cat"><h2>${esc(c)}</h2>`;
+    for(const g of Object.values(groups[c]).sort((a,b)=>(a.p.nr||0)-(b.p.nr||0))){
+      const target=mode==="in"?g.ids.filter(i=>on(j.ut,i)):g.ids;
+      const done=mode==="in"?target.filter(i=>on(j.in,i)).length:g.ids.filter(i=>on(j.ut,i)).length;
+      const cls=mode==="plan"?"":(done===target.length&&target.length?"done":"missing");
+      const note=(j.noter||{})[g.pid];
+      html+=`<div class="prod ${cls}"><div class="name">${esc(g.p.namn)} ${HOME.has(g.p.status)?"":statusPill(g.p.status)}</div><div class="count">${mode==="plan"?g.ids.length+" st":done+"/"+target.length}</div>
+        ${note?`<div class="note">${esc(note)}</div>`:""}
+        <div class="units">${g.ids.map(id=>{const st=on(j.in,id)&&on(j.ut,id)?"in":on(j.ut,id)?"ut":"";return`<button class="unit ${st} ${id===lastFlash?"flash":""}" data-id="${id}" title="${mode==="plan"?"Ta bort från packlistan":"Bocka av eller ångra"}">${id}${items.get(id)?.parti?" ×"+items.get(id).parti:""}</button>`}).join("")}</div></div>`}
+    html+=`</div>`}
+  html+=`<div class="legend"><span><i style="border:1.5px dashed var(--line)"></i>Kvar att packa</span><span><i style="background:var(--tally)"></i>Packad</span><span><i style="background:var(--ok-bg);border:1.5px solid var(--ok)"></i>Tillbaka</span></div>`;
+  $("#plist").innerHTML=html;lastFlash=null;renderAdd();
+}
+function feedback(kind,title,detail,actions){
+  const fb=$("#fb");if(!fb)return;fb.className="fb "+kind;
+  fb.innerHTML=`<div class="grow"><strong>${esc(title)}</strong> <span>${esc(detail||"")}</span></div>`;
+  (actions||[]).forEach(a=>{const b=document.createElement("button");b.className="mini";b.textContent=a.label;b.addEventListener("click",()=>{a.run();$("#scan").focus()});fb.appendChild(b)});
+  beep(kind==="ok"?"ok":kind==="warn"?"warn":"err");
+  scanLog.unshift({t:Date.now(),title,kind});scanLog.length=Math.min(scanLog.length,8);
+  $("#log").innerHTML=`<h2 style="font-size:15px;margin-top:8px">Senaste skanningar</h2>`+scanLog.map(l=>`<div><span class="muted mono">${fmtTime(l.t)}</span><span style="color:var(--${l.kind==="ok"?"ok":l.kind==="warn"?"warn":"err"})">${esc(l.title)}</span></div>`).join("");
+}
+function handleScan(raw){
+  const id=normalize(raw),j=jobs.get(jobOpen);if(!j)return;const path="jobs/"+jobOpen;
+  if(!items.has(id)){feedback("err",id,"Koden finns inte i lagret.");return}
+  const name=itemName(id)+unitLabel(id),inList=on(j.lista,id);lastFlash=id;
+  if(mode==="plan"){if(inList){feedback("warn",id,name+" finns redan i packlistan.");updateJob();return}
+    const o=whereOut(id,jobOpen);upd(path,{lista:{[id]:true}}).catch(()=>{});feedback(o?"warn":"ok",id,name+(o?` · tillagd, men står som ute på ${o.j.namn}`:" · tillagd"));return}
+  if(mode==="ut"){
+    if(!inList){feedback("warn",id,name+" finns inte i packlistan.",[{label:"Lägg till och bocka av",run:()=>{upd(path,{lista:{[id]:true},ut:{[id]:Date.now()}}).catch(()=>{});feedback("ok",id,name+" · tillagd och packad")}}]);return}
+    if(on(j.ut,id)){feedback("warn",id,name+" är redan packad.");updateJob();return}
+    const o=whereOut(id,jobOpen);upd(path,{ut:{[id]:Date.now()}}).catch(()=>{});feedback(o?"warn":"ok",id,name+(o?` · packad, men står som ute på ${o.j.namn}`:" · packad"));return}
+  if(!on(j.ut,id)){const o=whereOut(id,jobOpen);feedback("warn",id,name+(o?` hör till jobbet ${o.j.namn}.`:" är inte packad på det här jobbet."));return}
+  if(on(j.in,id)){feedback("warn",id,name+" är redan inskannad.");updateJob();return}
+  upd(path,{in:{[id]:Date.now()}}).catch(()=>{});feedback("ok",id,name+" · tillbaka");
+}
+function toggleUnit(id){
+  const j=jobs.get(jobOpen),path="jobs/"+jobOpen;
+  if(mode==="plan"){upd(path,{lista:{[id]:null},ut:{[id]:null},in:{[id]:null}}).catch(()=>{});toast(id+" togs bort från packlistan");return}
+  if(mode==="ut"){upd(path,{ut:{[id]:on(j.ut,id)?null:Date.now()},in:{[id]:null}}).catch(()=>{});return}
+  if(!on(j.ut,id)){toast(id+" är inte packad");return}upd(path,{in:{[id]:on(j.in,id)?null:Date.now()}}).catch(()=>{});
+}
+function renderAdd(){
+  const el=$("#addlist");if(!el)return;const j=jobs.get(jobOpen);if(!j)return;
+  if(!ready.i){el.innerHTML=`<p class="muted">Hämtar lagret…</p>`;return}
+  const q=$("#addq").value.trim().toLowerCase();
+  const rows=[...prods.entries()].map(([pid,p])=>({pid,p,ids:unitsOf(pid)})).filter(r=>r.ids.length).sort((a,b)=>(a.p.nr||0)-(b.p.nr||0))
+    .filter(r=>!q||`${r.p.namn} ${r.p.kategori} ${r.p.tillvArtnr||""} ${r.ids.join(" ")}`.toLowerCase().includes(q));
+  el.innerHTML=rows.slice(0,60).map(r=>{const free=r.ids.filter(i=>!on(j.lista,i)),avail=free.filter(i=>!whereOut(i,jobOpen));
+    return`<div class="addrow"><div><div>${esc(r.p.namn)}</div><div class="muted mono" style="font-size:13px">${r.ids.length-free.length}/${r.ids.length} i jobbet${avail.length<free.length?` · ${free.length-avail.length} ute`:""}</div></div>
+    <div style="display:flex;gap:4px">${free.length?`<button class="mini" data-add="${r.pid}" data-n="1">+1</button>${free.length>1?`<button class="mini" data-add="${r.pid}" data-n="all">+ alla</button>`:""}`:`<span class="pill klar">Alla med</span>`}</div></div>`}).join("")||`<p class="muted">Inget matchar.</p>`;
+  el.querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click",()=>{const free=unitsOf(b.dataset.add).filter(i=>!on(j.lista,i));
+    const pick=[...free.filter(i=>!whereOut(i,jobOpen)),...free.filter(i=>whereOut(i,jobOpen))],take=b.dataset.n==="all"?pick:pick.slice(0,1);
+    const lista={};take.forEach(i=>lista[i]=true);upd("jobs/"+jobOpen,{lista}).catch(()=>{});toast(`${take.length} st tillagd`)}));
+}
+function copyList(){
+  const j=jobs.get(jobOpen),s=stats(j);const lines=[`${j.namn} ${j.datum||""} ${j.plats||""}`.trim(),""];
+  for(const id of s.ids)lines.push(`${on(j.in,id)?"[åter]":on(j.ut,id)?"[ut]  ":"[ ]   "} ${id}  ${itemName(id)}${unitLabel(id)}`);
+  navigator.clipboard.writeText(lines.join("\n")).then(()=>toast("Packlistan kopierades"),()=>toast("Kunde inte kopiera"));
+}
+
+/* ---------- lager ---------- */
+let regState={q:"",c:"",s:"",w:""};
+function renderRegister(){
+  $("#view").innerHTML=`<section><div style="display:flex;gap:12px;align-items:end;justify-content:space-between;flex-wrap:wrap"><div><h1>Utrustning</h1>
+    <p class="muted" style="margin:6px 0 0" id="rsum"></p></div><a class="btn primary" href="#ny-produkt">+ Ny produkt</a></div>
+    <form class="scanrow" id="lookup" style="margin-top:16px" autocomplete="off"><input id="lk" placeholder="Skanna en etikett för att visa den" aria-label="Skanna etikett" style="font-size:20px;border-color:var(--ink)"><button class="primary" type="submit">Visa</button><button type="button" class="cam" id="lkcam">Kamera</button></form>
+    <div class="filters"><input id="rq" placeholder="Sök namn, ID, art.nr, EAN, serienummer" aria-label="Sök" value="${esc(regState.q)}">
+      <select id="rc" aria-label="Kategori"><option value="">Alla kategorier</option>${allCats().map(c=>`<option ${c===regState.c?"selected":""}>${esc(c)}</option>`).join("")}</select>
+      <select id="rs" aria-label="Status"><option value="">Alla statusar</option>${STATUSES.map(c=>`<option ${c===regState.s?"selected":""}>${esc(c)}</option>`).join("")}</select>
+      <select id="rw" aria-label="Var"><option value="">Hemma och ute</option><option value="hemma">Allt hemma</option><option value="ute">Något ute på jobb</option></select></div>
+    <div class="plist" id="plistreg"></div></section>`;
+  $("#rw").value=regState.w;
+  $("#lkcam").addEventListener("click",()=>startCam(c=>{const id=normalize(c);if(items.has(id)){stopCam();location.hash=id}else $("#camtxt").textContent="Okänd kod: "+c}));
+  $("#lookup").addEventListener("submit",e=>{e.preventDefault();const id=normalize($("#lk").value);if(items.has(id))location.hash=id.toLowerCase();else{toast(id+" finns inte i lagret");$("#lk").select()}});
+  ["rq","rc","rs","rw"].forEach(i=>$("#"+i).addEventListener("input",()=>{regState={q:$("#rq").value,c:$("#rc").value,s:$("#rs").value,w:$("#rw").value};updateRegister()}));
+  updateRegister();
+}
+function updateRegister(){
+  const el=$("#plistreg");if(!el)return;
+  if(!ready.p||!ready.i){el.innerHTML=`<div class="empty">Hämtar lagret…</div>`;return}
+  const q=regState.q.trim().toLowerCase();
+  const rows=[...prods.entries()].map(([pid,p])=>({pid,p,ids:unitsOf(pid)})).filter(({pid,p,ids})=>{
+    if(regState.c&&(p.kategori||"Övrigt")!==regState.c)return false;if(regState.s&&p.status!==regState.s)return false;
+    const out=ids.filter(i=>whereOut(i)).length;if(regState.w==="hemma"&&out)return false;if(regState.w==="ute"&&!out)return false;
+    if(!q)return true;const ser=ids.map(i=>`${i} ${items.get(i).serie||""} ${items.get(i).lagerplats||""}`).join(" ");
+    return`${p.namn} ${p.kategori} ${p.tillvArtnr||""} ${p.levArtnr||""} ${p.ean||""} ${p.leverantor||""} ${ser}`.toLowerCase().includes(q)})
+    .sort((a,b)=>catSort(a.p.kategori||"Övrigt",b.p.kategori||"Övrigt")||(a.p.nr||0)-(b.p.nr||0));
+  let tot=0,val=0;for(const p of prods.values()){val+=(Number(p.apris)||0)*(Number(p.antal)||0)}tot=items.size;
+  $("#rsum").textContent=`${prods.size} produkter · ${tot} etiketter · lagervärde ${kr(Math.round(val))} exkl. moms`;
+  el.innerHTML=rows.map(({pid,p,ids})=>{const out=ids.filter(i=>whereOut(i)).length;
+    return`<a class="pcard" href="#${ids[0]?ids[0].toLowerCase():"utrustning"}" ${ids.length?"":`data-pid="${pid}"`}><div><div style="font-weight:700">${esc(p.namn)}</div>
+      <div class="sub">${esc([p.kategori,p.tillvArtnr||p.levArtnr,p.leverantor].filter(Boolean).join(" · "))}</div>
+      <div class="sub mono">${ids.length?esc(ids.length>1?`${ids[0]} – ${ids[ids.length-1]}`:ids[0]):"Ingen etikett än"}</div></div>
+      <div class="right"><span class="pill mono">${esc(p.antal??ids.length)} ${esc(p.enhet||"st")}</span>${statusPill(p.status)}${out?`<span class="pill ute mono">${out} ute</span>`:""}</div></a>`}).join("")||`<div class="empty">Inget matchar.</div>`;
+  el.querySelectorAll("[data-pid]").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();toast("Produkten har inga etiketter än. Lägg till antal i Excel eller skapa som ny produkt.")}));
+}
+
+/* ---------- enhet + produkt ---------- */
+function renderDetail(id){
+  const v=$("#view");if(!ready.i||!ready.p){v.innerHTML=`<section class="empty">Hämtar lagret…</section>`;return}
+  const it=items.get(id);if(!it){v.innerHTML=`<section class="empty">${esc(id)} finns inte i lagret. <a href="#utrustning">Till utrustningen</a></section>`;return}
+  const pid=it.produkt,p=prods.get(pid)||{},sib=unitsOf(pid),w=whereOut(id);
+  const hist=[...jobs.entries()].filter(([,j])=>on(j.lista,id)).map(([jid,j])=>`<div><a href="#job-${esc(jid)}">${esc(j.namn)}</a> <span class="muted">${esc(fmtDate(j.datum))}</span> ${on(j.in,id)?`<span class="pill klar">Tillbaka</span>`:on(j.ut,id)?`<span class="pill ute">Ute</span>`:`<span class="pill">Planerad</span>`}</div>`).join("");
+  const metaRows=FIELDS.filter(([k])=>p[k]!==undefined&&p[k]!=="").map(([k,l])=>`<dt>${esc(l)}</dt><dd>${k==="apris"?esc(kr(p[k])):k==="vikt"?esc(p[k]+" kg"):k==="lank"?`<a href="${esc(p[k])}">${esc(p[k])}</a>`:esc(p[k])}</dd>`).join("");
+  v.innerHTML=`<section><a href="#utrustning" class="muted" style="text-decoration:none">← Utrustning</a>
+    <div style="display:flex;gap:16px;align-items:end;justify-content:space-between;flex-wrap:wrap;margin-top:8px"><div><div class="tag">${esc(id)}</div><h1 style="margin-top:8px;font-size:clamp(22px,3vw,30px)">${esc(p.namn||it.benamning)}</h1>
+      <p class="muted" style="margin:4px 0 0">${it.parti?`En påse med ${it.parti} st`:`Enhet ${it.enhet} av ${it.antal}`} · ${w?`<a class="pill ute" href="#job-${esc(w.jid)}" style="text-decoration:none">Ute på ${esc(w.j.namn)}</a>`:`<span class="pill">Hemma</span>`} ${statusPill(p.status)}</p></div></div>
+    <div class="detail"><div>
+      <div class="card"><h2>Den här enheten</h2>
+        <form id="uform" class="formgrid" style="margin-top:12px"><label class="f">Serienummer<input name="serie" value="${esc(it.serie||"")}"></label><label class="f">Lagerplats / case<input name="lagerplats" value="${esc(it.lagerplats||"")}"></label>
+        <label class="f wide">Anteckning om enheten<textarea name="anteckning">${esc(it.anteckning||"")}</textarea></label><div class="wide"><button class="primary" ${canWrite?"":"disabled"}>Spara enheten</button></div></form></div>
+      <div class="card" style="margin-top:16px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><h2>Produktinformation</h2><button class="mini" id="editp" ${canWrite?"":"disabled"}>Redigera</button></div>
+        <div id="pmeta"><dl class="meta" style="margin-top:12px">${metaRows||`<dt>Info</dt><dd class="muted">Ingen produktinformation ännu.</dd>`}</dl></div></div></div>
+      <div><div class="card"><h2>Alla enheter av produkten (${sib.length})</h2><div class="ulist">${sib.map(s=>{const x=items.get(s),o=whereOut(s);return`<a class="urow" href="#${s.toLowerCase()}" ${s===id?'aria-current="true"':""}><span class="mono" style="font-weight:700">${s}</span><span class="muted small">${esc(x.serie?"S/N "+x.serie:x.lagerplats||"")}</span>${o?`<span class="pill ute">${esc(o.j.namn)}</span>`:`<span class="pill">Hemma</span>`}</a>`}).join("")}</div></div>
+      <div class="card" style="margin-top:16px"><h2>Jobb</h2><div class="hist">${hist||`<span class="muted">Inte med i något jobb än.</span>`}</div></div></div></div></section>`;
+  $("#uform").addEventListener("submit",e=>{e.preventDefault();const f=new FormData(e.target);upd("items/"+id,{serie:f.get("serie").trim(),lagerplats:f.get("lagerplats").trim(),anteckning:f.get("anteckning").trim()}).then(()=>toast(id+" sparad")).catch(()=>{})});
+  $("#editp").addEventListener("click",()=>{
+    $("#pmeta").innerHTML=`<form id="pform" class="formgrid" style="margin-top:12px"><label class="f wide">Benämning<input name="namn" value="${esc(p.namn||"")}" required></label>
+      ${FIELDS.map(([k,l,t])=>k==="status"?`<label class="f">${l}<select name="status">${STATUSES.map(s=>`<option ${s===p.status?"selected":""}>${esc(s)}</option>`).join("")}</select></label>`
+        :t==="long"?`<label class="f wide">${l}<textarea name="${k}">${esc(p[k]??"")}</textarea></label>`:`<label class="f">${l}<input name="${k}" ${t==="num"?'inputmode="decimal"':""} value="${esc(p[k]??"")}"></label>`).join("")}
+      <div class="wide" style="display:flex;gap:8px"><button class="primary">Spara produkten</button><button type="button" id="pcancel">Avbryt</button></div></form>`;
+    $("#pcancel").addEventListener("click",()=>renderDetail(id));
+    $("#pform").addEventListener("submit",e=>{e.preventDefault();const f=new FormData(e.target),d={namn:f.get("namn").trim()};
+      for(const[k,,t]of FIELDS){let val=String(f.get(k)??"").trim();if(t==="num"&&val!==""){const n=Number(val.replace(/\s/g,"").replace(",","."));val=isNaN(n)?val:n}d[k]=val}
+      upd("products/"+pid,d).then(()=>{toast("Produkten sparad");document.activeElement.blur();renderDetail(id)}).catch(()=>{})});
+  });
+}
+function renderNew(){
+  $("#view").innerHTML=`<section style="max-width:760px"><a href="#utrustning" class="muted" style="text-decoration:none">← Utrustning</a><h1 style="margin-top:8px">Ny produkt</h1>
+    <p class="muted">Varje enhet får ett eget FW-nummer och en etikett. Småsaker kan ligga i en påse med en etikett.</p>
+    <form id="nform" class="formgrid card" style="margin-top:12px"><label class="f wide">Benämning<input name="namn" required placeholder="t.ex. Aputure LS 600c Pro II"></label>
+      <label class="f">Kategori<input name="kategori" list="catlist" placeholder="Armatur"><datalist id="catlist">${allCats().map(c=>`<option value="${esc(c)}">`).join("")}</datalist></label>
+      <label class="f">Antal<input name="antal" type="number" min="1" max="200" value="1" required></label>
+      <label class="f">Etikett<select name="etikett"><option value="styck">En etikett per enhet</option><option value="parti">En etikett för hela påsen</option></select></label>
+      <label class="f">Status<select name="status">${STATUSES.map(s=>`<option>${esc(s)}</option>`).join("")}</select></label>
+      ${FIELDS.filter(([k])=>!["kategori","status"].includes(k)).map(([k,l,t])=>t==="long"?`<label class="f wide">${l}<textarea name="${k}"></textarea></label>`:`<label class="f">${l}<input name="${k}" ${t==="num"?'inputmode="decimal"':""}></label>`).join("")}
+      <div class="wide"><button class="primary" ${canWrite?"":"disabled"}>Skapa produkt och etiketter</button></div></form></section>`;
+  $("#nform").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.target),n=Math.max(1,Math.min(200,+f.get("antal")||1)),bulk=f.get("etikett")==="parti";
+    const pid=nextPid(),p={nr:Math.max(0,...[...prods.values()].map(x=>x.nr||0))+1,namn:f.get("namn").trim(),antal:n,enhet:"st",etikett:bulk?"parti":"styck"};
+    for(const[k,,t]of FIELDS){let val=String(f.get(k)??"").trim();if(!val)continue;if(t==="num"){const x=Number(val.replace(/\s/g,"").replace(",","."));if(!isNaN(x))val=x}p[k]=val}
+    const ids=nextIds(bulk?1:n);
+    try{await put("products/"+pid,p);
+      for(const[k,iid]of ids.entries()){const it={produkt:pid,benamning:p.namn,kategori:p.kategori||"Övrigt",enhet:k+1,antal:ids.length};if(bulk)it.parti=n;await put("items/"+iid,it)}
+      toast(`${ids.length} etikett${ids.length>1?"er":""} skapad${ids.length>1?"e":""}: ${ids[0]}${ids.length>1?" – "+ids[ids.length-1]:""}`);location.hash=ids[0].toLowerCase()}catch(e){}});
+}
+
+/* ---------- etiketter ---------- */
+let lblFilter="ej";
+function qrSvg(text){try{const q=qrcode(0,"M");q.addData(text);q.make();return q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){return""}}
+function renderLabels(){
+  $("#view").innerHTML=`<section><h1>QR-etiketter</h1><p class="muted" style="margin:6px 0 0;max-width:70ch">Etiketten har logotypen, FW-numret och namnet. QR-koden innehåller bara FW-numret. Kopiera listan och importera den i Katasymbol-appen, eller skriv ut från den PDF som följde med.</p>
+    <div class="filters"><select id="lf" aria-label="Vilka etiketter" style="flex:2 1 260px"></select><button id="lcopy" class="primary">Kopiera för Katasymbol</button><button id="lmark" ${canWrite?"":"disabled"}>Markera som utskrivna</button></div>
+    <p class="muted small" id="lcount"></p><pre class="csv" id="lcsv"></pre><div class="lbls" id="lbls"></div></section>`;
+  $("#lf").addEventListener("change",e=>{lblFilter=e.target.value;updateLabels()});
+  $("#lcopy").addEventListener("click",()=>navigator.clipboard.writeText($("#lcsv").textContent).then(()=>toast("Listan kopierades"),()=>toast("Kunde inte kopiera")));
+  $("#lmark").addEventListener("click",async()=>{const ids=labelIds().filter(i=>!items.get(i).utskriven);for(const i of ids)upd("items/"+i,{utskriven:Date.now()}).catch(()=>{});toast(`${ids.length} etiketter markerade som utskrivna`)});
+  updateLabels();
+}
+function labelIds(){
+  const all=[...items.keys()].sort();
+  if(lblFilter==="ej")return all.filter(i=>!items.get(i).utskriven);
+  if(lblFilter.startsWith("job:")){const j=jobs.get(lblFilter.slice(4));return j?listIds(j):[]}
+  if(lblFilter.startsWith("cat:")){const c=lblFilter.slice(4);return all.filter(i=>(prodOf(i).kategori||"Övrigt")===c)}
+  return all;
+}
+function updateLabels(){
+  const sel=$("#lf");if(!sel)return;
+  const opts=[["ej","Ej utskrivna"],["alla","Alla etiketter"],...[...jobs.entries()].map(([id,j])=>["job:"+id,"Jobb: "+(j.namn||"")]),...allCats().map(c=>["cat:"+c,"Kategori: "+c])];
+  if(!opts.some(o=>o[0]===lblFilter))lblFilter="ej";
+  sel.innerHTML=opts.map(([v,l])=>`<option value="${esc(v)}" ${v===lblFilter?"selected":""}>${esc(l)}</option>`).join("");
+  const ids=labelIds();
+  $("#lcount").textContent=`${ids.length} etiketter`;
+  $("#lcsv").textContent=["ID;Benämning",...ids.map(i=>`${i};${(itemName(i)+(items.get(i).parti?` (${items.get(i).parti} st)`:"")).replace(/;/g,",")}`)].join("\n");
+  const show=ids.slice(0,120);
+  $("#lbls").innerHTML=show.map(i=>`<div class="lbl ${items.get(i).utskriven?"done":""}"><div class="qr">${qrSvg(i)}</div><div class="txt">${LOGO}<div class="id">${i}</div><div class="nm">${esc(itemName(i))}${items.get(i).parti?` (${items.get(i).parti} st)`:""}</div></div></div>`).join("")+(ids.length>show.length?`<div class="empty">+ ${ids.length-show.length} till</div>`:"");
+}
+
+/* skannern når fältet även när fokus ligger fel */
+document.addEventListener("keydown",e=>{const s=$("#scan")||$("#lk");if(!s)return;const a=document.activeElement;if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;if(e.ctrlKey||e.metaKey||e.altKey||e.key.length!==1)return;s.focus()});
+
+/* ---------- server (Google Apps Script) med åtkomstkod ---------- */
+const API="https://script.google.com/macros/s/AKfycbwNw-cUHrkIje18b_pI-MkwHgOkJ98O8YP-0lP4gWQnagmCMIYsCD1_cBm8jP8V9bY/exec";
+let CODE="",REV=null,pollT=0;
+const listeners={};
+function merge(base,d){const o=(base&&typeof base==="object"&&!Array.isArray(base))?base:{};for(const k of Object.keys(d)){const v=d[k];if(v===null)delete o[k];else if(typeof v==="object"&&!Array.isArray(v))o[k]=merge(o[k],v);else o[k]=v}return o}
+const clone=o=>JSON.parse(JSON.stringify(o));
+async function post(action,payload){
+  const r=await fetch(API,{method:"POST",credentials:"omit",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({code:CODE,action,payload:payload||{}})});
+  if(!r.ok)throw{message:"HTTP "+r.status};
+  const j=await r.json();
+  if(j&&(j.error==="badcode"||j.error==="locked")){logout(j.error==="locked"?"För många felaktiga försök. Vänta en kvart och försök igen.":action==="login"?"Fel kod. Försök igen.":"Koden stämmer inte längre. Logga in igen.");throw j}
+  if(j&&j.error)throw j;return j;
+}
+/* skicka ändringar till lokala listor direkt, så att skanningen känns omedelbar */
+function emit(col,changes){const ls=listeners[col]||[];if(!changes.length)return;ls.forEach(cb=>cb({docChanges:()=>changes}))}
+function localApply(col,id,op,data){
+  const m=MAPS[col];if(!m)return;
+  if(op==="delete"){if(m.has(id)){emit(col,[{type:"removed",doc:{id,data:()=>null}}])}return}
+  const next=op==="update"?merge(clone(m.get(id)||{}),clone(data)):clone(data);
+  emit(col,[{type:m.has(id)?"modified":"added",doc:{id,data:()=>next}}]);
+}
+const MAPS={products:prods,items:items,jobs:jobs};
+let pending=0;
+function send(col,id,op,data){
+  localApply(col,id,op,data);pending++;
+  return post("write",{ops:[{op,col,id,data}]}).then(r=>{REV=null;return r}).finally(()=>{pending--;});
+}
+db={
+  doc(path){const[col,id]=path.split("/");return{
+    set:d=>send(col,id,"set",d),update:d=>send(col,id,"update",d),delete:()=>send(col,id,"delete")}},
+  collection(col){return{onSnapshot(cb){(listeners[col]=listeners[col]||[]).push(cb);return()=>{}}}}
+};
+async function pull(){
+  if(!CODE||pending)return;
+  let r;try{r=await post("list",{rev:REV})}catch(e){return}
+  if(r.same||pending)return;REV=r.rev;const docs=r.docs||{};
+  for(const col of Object.keys(MAPS)){
+    const m=MAPS[col],src=docs[col]||{},ch=[];
+    for(const id of Object.keys(src)){const d=src[id];if(JSON.stringify(m.get(id))!==JSON.stringify(d))ch.push({type:m.has(id)?"modified":"added",doc:{id,data:()=>d}})}
+    for(const id of m.keys())if(!(id in src))ch.push({type:"removed",doc:{id,data:()=>null}});
+    if(ch.length)emit(col,ch);else (listeners[col]||[]).forEach(cb=>cb({docChanges:()=>[]}));
+  }
+  const empty=!Object.keys(docs).some(c=>Object.keys(docs[c]).length);
+  if(empty)showImport();
+}
+function showImport(){$("#view").innerHTML=`<section class="empty">Lagret är tomt. Kontrollera att fliken "docs" i kalkylarket "FilmWorks lager" har data.</section>`}
+function getSaved(){try{return localStorage.getItem("fwcode")||""}catch(e){return""}}
+function saveCode(c){try{c?localStorage.setItem("fwcode",c):localStorage.removeItem("fwcode")}catch(e){}}
+function showLogin(msg){
+  clearInterval(pollT);$("#logout").hidden=true;
+  $("#view").innerHTML=`<div class="loginwrap"><form class="loginbox" id="loginform"><h1>Logga in</h1><p class="muted small" style="margin:0">Skriv åtkomstkoden för FilmWorks lager.</p><input id="code" type="password" autocomplete="current-password" placeholder="Åtkomstkod" aria-label="Åtkomstkod" required><p class="err" id="loginerr">${esc(msg||"")}</p><button class="primary" type="submit" id="loginbtn">Logga in</button></form></div>`;
+  $("#code").focus();
+  $("#loginform").addEventListener("submit",async e=>{e.preventDefault();const c=$("#code").value.trim();if(!c)return;$("#loginbtn").disabled=true;
+    CODE=c;try{await post("login");saveCode(c);start()}catch(err){if(!err||!err.error||err.error==="server"){CODE="";$("#loginbtn").disabled=false;$("#loginerr").textContent="Kunde inte nå servern"+(err&&err.message?": "+err.message:"")+"."}}});
+}
+function logout(msg){CODE="";saveCode("");REV=null;for(const m of Object.values(MAPS))m.clear();showLogin(msg)}
+$("#logout").addEventListener("click",()=>logout(""));
+async function start(){
+  $("#logout").hidden=false;$("#view").innerHTML=`<section class="empty">Laddar lagret…</section>`;
+  route();await pull();if(view!=="jobs"||$("#view").textContent.includes("Laddar"))route();
+  clearInterval(pollT);pollT=setInterval(()=>{if(!document.hidden)pull()},8000);
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()});
+const subAll=(col,map,key)=>db.collection(col).onSnapshot(snap=>{for(const ch of snap.docChanges()){if(ch.type==="removed")map.delete(ch.doc.id);else map.set(ch.doc.id,ch.doc.data())}ready[key]=true;
+  if(!CODE)return;if(view==="job"&&!$("#plist"))buildJob();else if(view==="item"&&!$("#uform"))renderDetail(location.hash.slice(1).toUpperCase());else if(view==="reg"&&!$("#rq"))renderRegister();else refresh()});
+subAll("products",prods,"p");subAll("items",items,"i");subAll("jobs",jobs,"j");
+
+/* ---------- kamera (QR) ---------- */
+const cam={stream:null,raf:0,last:"",lastT:0};
+function stopCam(){if(cam.raf)cancelAnimationFrame(cam.raf);cam.raf=0;if(cam.stream){cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null}const o=$("#camwrap");if(o)o.remove()}
+function startCam(onCode){
+  stopCam();const wrap=document.createElement("div");wrap.id="camwrap";
+  wrap.innerHTML='<div class="camin"><video id="camv" playsinline muted></video><p id="camtxt">Rikta kameran mot QR-koden</p><button id="camclose">Stäng kameran</button></div>';
+  document.body.appendChild(wrap);$("#camclose").addEventListener("click",stopCam);
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$("#camtxt").textContent="Kameran stöds inte här. Använd telefonens vanliga kamera-app i stället: den öppnar enheten direkt.";return}
+  const det=("BarcodeDetector" in window)?new BarcodeDetector({formats:["qr_code","code_128"]}):null;
+  const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:true});
+  navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false}).then(st=>{
+    cam.stream=st;const v=$("#camv");v.srcObject=st;v.play();
+    const tick=()=>{if(!cam.stream)return;
+      const done=code=>{if(code){const now=Date.now();if(code!==cam.last||now-cam.lastT>2500){cam.last=code;cam.lastT=now;onCode(code)}}if(cam.stream)cam.raf=requestAnimationFrame(tick)};
+      if(v.readyState<2){cam.raf=requestAnimationFrame(tick);return}
+      if(det){det.detect(v).then(r=>done(r&&r[0]&&r[0].rawValue)).catch(()=>done(null));return}
+      if(window.jsQR){const w=640,h=Math.round(v.videoHeight*640/v.videoWidth)||480;canvas.width=w;canvas.height=h;ctx.drawImage(v,0,0,w,h);const r=jsQR(ctx.getImageData(0,0,w,h).data,w,h,{inversionAttempts:"dontInvert"});done(r&&r.data);return}
+      done(null)};
+    tick();
+  }).catch(()=>{$("#camtxt").textContent="Fick inte använda kameran. Tillåt kameran i webbläsaren, eller använd telefonens vanliga kamera-app: den öppnar enheten direkt."});
+}
+
+const saved=getSaved();
+if(saved){CODE=saved;post("login").then(start).catch(e=>{if(!e||!e.error||e.error==="server")showLogin("Kunde inte nå servern.")})}else showLogin("");
+}
+</script>
+</body></html>
