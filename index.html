@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>FilmWorks lager</title>
 <meta name="robots" content="noindex,nofollow">
+<meta name="claude:search" content="Lager- och packsystem för filmutrustning med QR-etiketter. Man skapar jobb, planerar packlistor och skannar etiketter när utrustningen packas ut på numrerade pallar och när den kommer tillbaka. Svart toppband, vita kort och röda markeringar för det som är ute. Liknar ett uthyrningssystem eller en packlista med streckkodsläsare.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&family=JetBrains+Mono:wght@500;700&display=swap">
 <style>
@@ -109,6 +110,21 @@ nav a[aria-current=page]{background:#fff;color:#111}
 .addrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
 .log{margin-top:12px;font-size:14px;display:grid;gap:4px}.log div{display:flex;gap:8px}
 .tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:24px;align-items:center}
+.pallbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pallbar .lab{font-size:14px;color:#C9C9C4;margin-right:4px}
+.pallbar button{min-height:44px;background:#2A2A2A;border-color:#3A3A3A;color:#fff;font:700 16px var(--mono);padding:6px 14px}
+.pallbar button[aria-pressed=true]{background:#fff;border-color:#fff;color:#111}
+.pallbar button.add{font:600 15px var(--body);background:transparent;border-style:dashed;color:#C9C9C4}
+.pallbar .cnt{font:600 12px var(--body);opacity:.7;margin-left:4px}
+.viewby{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:18px}
+.viewby .modes button{min-height:36px;padding:4px 12px;font-size:14px}
+.pall{margin-top:18px;border:1.5px solid var(--line);border-radius:var(--r);padding:4px 14px 12px;background:var(--surface)}
+.pall.active{border-color:var(--ink)}
+.pall>header,.pall>.ph{position:static;background:none;color:inherit;display:flex;gap:10px;align-items:baseline;justify-content:space-between;flex-wrap:wrap;padding:10px 0 2px}
+.pall .pn{font:800 26px/1 var(--mono)}
+.pall.loose{border-style:dashed;background:transparent}
+.unit .pb{font:700 11px var(--mono);margin-left:6px;padding:1px 5px;border-radius:4px;background:rgba(0,0,0,.25)}
+.unit:not(.ut):not(.in) .pb{background:var(--sunk)}
 @media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}.side{position:static}.newjob{grid-template-columns:1fr 1fr}.newjob>:first-child{grid-column:1/-1}}
 @media(max-width:600px){.summary{gap:6px}.stat{padding:10px}.modes{width:100%}.modes button{flex:1;padding:8px 6px}}
 </style>
@@ -142,6 +158,17 @@ dl.meta dt{color:var(--muted)}dl.meta dd{margin:0;overflow-wrap:anywhere}
 .lbl .fwlogo{color:#111;height:auto;width:100%}
 .lbl .id{font:800 26px/1 var(--body)}.lbl .nm{font:700 15px/1.1 var(--body);letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .lbl.done{opacity:.45}
+.sheets{display:grid;gap:16px;margin-top:16px}
+.sheet{background:#fff;color:#111;border:1px solid #CFCFCA;border-radius:8px;padding:24px;display:grid;gap:16px}
+.sheet .top{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:20px;align-items:start}
+.sheet .big{font:800 clamp(64px,12vw,140px)/.9 var(--body);letter-spacing:-.03em}
+.sheet .job{font:700 20px/1.2 var(--body);margin-top:10px}
+.sheet .fwlogo{color:#111;height:28px;width:auto}
+.sheet .qr svg{width:100%;height:auto;display:block}
+.sheet table{width:100%;border-collapse:collapse;font-size:15px}
+.sheet td,.sheet th{text-align:left;padding:6px 8px;border-top:1px solid #DDD}
+.sheet th{font-weight:600;color:#555}
+@media print{header,#exportseed,.noprint,.toast{display:none!important}body{background:#fff}.wrap{max-width:none;padding:0}.sheet{border:0;break-after:page;page-break-after:always}}
 pre.csv{background:var(--sunk);border-radius:8px;padding:12px;max-height:220px;overflow:auto;font:13px/1.45 var(--mono);margin:10px 0 0}
 </style>
 
@@ -165,6 +192,7 @@ const FIELDS=[ // produktmetadata: nyckel, etikett, typ
 let db=null,canWrite=true,ready={p:false,i:false,j:false};
 const prods=new Map(),items=new Map(),jobs=new Map();
 let mode=null,jobOpen=null,lastFlash=null,view="";const scanLog=[];
+let activePall=1,groupBy="kat";
 
 /* skrivkö per dokument */
 const chains={};
@@ -177,6 +205,11 @@ let ac=null;function beep(k){try{ac=ac||new(window.AudioContext||window.webkitAu
 /* hjälpare */
 function normalize(raw){let s=String(raw).trim();const h=s.indexOf("#");if(/^https?:/i.test(s)&&h>=0)s=s.slice(h+1);s=decodeURIComponent(s).toUpperCase();let m=s.match(/^FW\W?(\d{1,4})$/);if(m)return"FW-"+m[1].padStart(4,"0");m=s.match(/^(\d{1,4})$/);if(m)return"FW-"+m[1].padStart(4,"0");return s}
 const on=(m,id)=>!!(m&&m[id]);
+/* pallar: j.pall = {FW-id: pallnummer}, j.pallar = antal skapade pallar */
+function pallCode(raw){const m=String(raw).trim().toUpperCase().match(/^(?:PALL|PL|P)\W?(\d{1,3})$/);return m?+m[1]:0}
+const pallOf=(j,id)=>(j.pall&&j.pall[id])||0;
+function pallCount(j){let n=+j.pallar||0;for(const v of Object.values(j.pall||{}))if(v)n=Math.max(n,+v);return n}
+function pallIds(j,n){return listIds(j).filter(i=>on(j.ut,i)&&pallOf(j,i)===n)}
 const listIds=j=>Object.keys(j.lista||{}).filter(k=>j.lista[k]).sort();
 function stats(j){const ids=listIds(j),ut=ids.filter(i=>on(j.ut,i)),inn=ut.filter(i=>on(j.in,i));return{ids,ut,inn}}
 function whereOut(id,except){for(const[jid,j]of jobs){if(jid===except||j.status==="klar")continue;if(on(j.ut,id)&&!on(j.in,id))return{jid,j}}return null}
@@ -199,7 +232,8 @@ function route(){
   if(!CODE)return;
   const h=decodeURIComponent(location.hash.replace("#",""));
   ["nav-jobb","nav-utr","nav-etk"].forEach(n=>$("#"+n).removeAttribute("aria-current"));
-  if(h.startsWith("job-")){const id=h.slice(4);view="job";if(jobOpen!==id){jobOpen=id;mode=null;buildJob()}else updateJob();return}
+  if(h.startsWith("job-")){const id=h.slice(4);view="job";if(jobOpen!==id){jobOpen=id;mode=null;activePall=0;buildJob()}else updateJob();return}
+  if(h.startsWith("pallar-")){view="sheets";jobOpen=h.slice(7);$("#nav-jobb").setAttribute("aria-current","page");renderSheets();return}
   jobOpen=null;
   if(/^fw-\d+$/i.test(h)){view="item";$("#nav-utr").setAttribute("aria-current","page");renderDetail(h.toUpperCase());return}
   if(h==="ny-produkt"){view="new";$("#nav-utr").setAttribute("aria-current","page");renderNew();return}
@@ -209,7 +243,7 @@ function route(){
 }
 addEventListener("hashchange",()=>{route();scrollTo(0,0)});
 function refresh(){
-  if(view==="job")updateJob();else if(view==="reg")updateRegister();else if(view==="jobs")renderJobs();
+  if(view==="job")updateJob();else if(view==="sheets")renderSheets();else if(view==="reg")updateRegister();else if(view==="jobs")renderJobs();
   else if(view==="item"&&!document.activeElement.closest("form"))renderDetail(location.hash.slice(1).toUpperCase());
   else if(view==="lbl")updateLabels();
 }
@@ -227,22 +261,27 @@ function renderJobs(){
   $("#nj").addEventListener("submit",async e=>{e.preventDefault();const namn=$("#nj-namn").value.trim();if(!namn)return;const id="j"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
     try{await put("jobs/"+id,{namn,datum:$("#nj-datum").value||"",plats:$("#nj-plats").value.trim(),status:"planerad",skapad:Date.now(),lista:{},ut:{},in:{},noter:{}});location.hash="job-"+id}catch(e){}});
 }
-const HINTS={plan:"Planera: varje skanning lägger enheten i packlistan",ut:"Packa ut: skanna allt som lastas. Det som saknas syns nedan",in:"Packa in: skanna allt som kommer tillbaka"};
+const HINTS={plan:"Planera: varje skanning lägger enheten i packlistan",ut:"Packa ut: välj pall och skanna det som lastas på den. Skanna en pallsedel (PALL-2) för att byta pall",in:"Packa in: skanna allt som kommer tillbaka"};
 function buildJob(){
   const j=jobs.get(jobOpen),v=$("#view");
   if(!j){v.innerHTML=ready.j?`<section class="empty">Jobbet finns inte. <a href="#jobb">Till jobben</a></section>`:`<section class="empty">Hämtar jobb…</section>`;return}
   if(!mode)mode=listIds(j).length?(j.status==="ute"?"in":"ut"):"plan";
   v.innerHTML=`<div class="jobhead"><div><a href="#jobb" class="muted" style="text-decoration:none">← Alla jobb</a><h1 id="jh-namn" style="margin-top:6px"></h1><div class="muted" id="jh-meta"></div></div>
     <div class="modes" role="group" aria-label="Läge"><button data-m="plan">Planera</button><button data-m="ut">Packa ut</button><button data-m="in">Packa in</button></div></div>
-    <div class="scanbox"><div class="hint" id="modehint"></div><form class="scanrow" id="scanform" autocomplete="off"><input id="scan" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="FW-0012" aria-label="Skanna QR-kod"><button type="submit">OK</button><button type="button" class="cam" id="cambtn" aria-label="Skanna med kameran">Kamera</button></form><div class="fb" id="fb"><span>Väntar på skanning.</span></div></div>
+    <div class="scanbox"><div class="hint" id="modehint"></div><form class="scanrow" id="scanform" autocomplete="off"><input id="scan" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="FW-0012" aria-label="Skanna QR-kod"><button type="submit">OK</button><button type="button" class="cam" id="cambtn" aria-label="Skanna med kameran">Kamera</button></form><div class="pallbar" id="pallbar" hidden></div><div class="fb" id="fb"><span>Väntar på skanning.</span></div></div>
     <div class="summary" id="summary"></div>
-    <div class="cols"><div id="plist"></div>
+    <div class="cols"><div><div class="viewby" id="viewby" hidden><span class="muted small">Visa packlistan</span><div class="modes" role="group" aria-label="Gruppera"><button data-g="kat">Per kategori</button><button data-g="pall">Per pall</button></div></div><div id="plist"></div></div>
       <aside class="side"><h2>Lägg till utrustning</h2><p class="muted small" style="margin:4px 0 8px">Sök i lagret eller skanna i läget Planera.</p><input id="addq" placeholder="Sök, t.ex. PavoSlim eller Kupo" aria-label="Sök utrustning"><div class="addlist" id="addlist"></div><div class="log" id="log"></div></aside></div>
     <div class="tools"><label class="muted small" for="jstatus">Status</label><select id="jstatus" style="width:auto"><option value="planerad">Planerad</option><option value="ute">Ute</option><option value="klar">Klar</option></select>
-      <button id="copy">Kopiera packlista</button><a class="btn" href="#etiketter" id="tolbl">Etiketter för jobbet</a><span style="flex:1"></span><button class="danger" id="del">Ta bort jobb</button>
+      <button id="copy">Kopiera packlista</button><a class="btn" href="#pallar-${esc(jobOpen)}">Pallsedlar</a><a class="btn" href="#etiketter" id="tolbl">Etiketter för jobbet</a><span style="flex:1"></span><button class="danger" id="del">Ta bort jobb</button>
       <span id="delconf" hidden><span class="muted small">Säker?</span> <button class="danger" id="delyes">Ja, ta bort</button> <button id="delno">Avbryt</button></span></div>`;
-  v.querySelectorAll(".modes button").forEach(b=>b.addEventListener("click",()=>{mode=b.dataset.m;updateJob();$("#scan").focus()}));
-  $("#cambtn").addEventListener("click",()=>startCam(c=>{handleScan(c);const n=normalize(c);$("#camtxt").textContent=items.has(n)?n+" · "+itemName(n):"Okänd kod"}));
+  v.querySelectorAll(".jobhead .modes button").forEach(b=>b.addEventListener("click",()=>{mode=b.dataset.m;updateJob();$("#scan").focus()}));
+  v.querySelectorAll("#viewby button").forEach(b=>b.addEventListener("click",()=>{groupBy=b.dataset.g;updateJob()}));
+  $("#pallbar").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const j=jobs.get(jobOpen);
+    if(b.dataset.p)setPall(+b.dataset.p);else if(b.dataset.act==="new")setPall(pallCount(j)+1);
+    else if(b.dataset.act==="del"){const n=pallCount(j);if(n>1&&!pallIds(j,n).length){upd("jobs/"+jobOpen,{pallar:n-1}).catch(()=>{});if(activePall>=n)activePall=n-1;toast("Pall "+n+" togs bort")}}
+    $("#scan").focus()});
+  $("#cambtn").addEventListener("click",()=>startCam(c=>{handleScan(c);const pc=pallCode(c),n=normalize(c);$("#camtxt").textContent=pc?"Pall "+pc:items.has(n)?n+" · "+itemName(n):"Okänd kod"}));
   $("#scanform").addEventListener("submit",e=>{e.preventDefault();const val=$("#scan").value;$("#scan").value="";if(val.trim())handleScan(val)});
   $("#addq").addEventListener("input",renderAdd);
   $("#jstatus").addEventListener("change",e=>upd("jobs/"+jobOpen,{status:e.target.value}).catch(()=>{}));
@@ -257,20 +296,38 @@ function buildJob(){
 function updateJob(){
   const j=jobs.get(jobOpen);if(!j||!$("#plist")){buildJob();return}
   $("#jh-namn").textContent=j.namn||"Namnlöst jobb";$("#jh-meta").textContent=[fmtDate(j.datum),j.plats].filter(Boolean).join(" · ");
-  document.querySelectorAll(".modes button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.m===mode)));
+  document.querySelectorAll(".jobhead .modes button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.m===mode)));
+  const np=pallCount(j);if(!activePall)activePall=Math.max(1,np);
+  $("#viewby").hidden=mode==="plan";document.querySelectorAll("#viewby button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.g===groupBy)));
+  const pb=$("#pallbar");pb.hidden=mode!=="ut";
+  if(mode==="ut"){const lastEmpty=np>1&&!pallIds(j,np).length;
+    pb.innerHTML=`<span class="lab">Packar på</span>`+Array.from({length:Math.max(1,np,activePall)},(_,k)=>k+1).map(n=>`<button data-p="${n}" aria-pressed="${n===activePall}">Pall ${n}<span class="cnt">${pallIds(j,n).length}</span></button>`).join("")
+      +`<button class="add" data-act="new">+ Ny pall</button>${lastEmpty?`<button class="add" data-act="del" title="Ta bort sista pallen, den är tom">− Pall ${np}</button>`:""}`}
   $("#modehint").textContent=HINTS[mode];if(document.activeElement!==$("#jstatus"))$("#jstatus").value=j.status||"planerad";
   const s=stats(j),n=s.ids.length,pct=(a,b)=>b?Math.round(a/b*100):0;
   const notHome=s.ids.filter(i=>!HOME.has(prodOf(i).status)).length;
   $("#summary").innerHTML=`<div class="stat">Packlista<b>${n}</b>${notHome?`<span style="color:var(--warn)">${notHome} ej i lager än</span>`:"etiketter"}</div>
-    <div class="stat">Packat<b>${s.ut.length}<span class="muted" style="font-size:16px"> / ${n}</span></b><div class="meter"><i style="width:${pct(s.ut.length,n)}%"></i></div></div>
+    <div class="stat">Packat${np?` på ${np} pall${np>1?"ar":""}`:""}<b>${s.ut.length}<span class="muted" style="font-size:16px"> / ${n}</span></b><div class="meter"><i style="width:${pct(s.ut.length,n)}%"></i></div></div>
     <div class="stat">Tillbaka<b>${s.inn.length}<span class="muted" style="font-size:16px"> / ${s.ut.length}</span></b><div class="meter"><i style="width:${pct(s.inn.length,s.ut.length)}%;background:var(--ok)"></i></div></div>`;
   if(!n){$("#plist").innerHTML=`<div class="empty" style="margin-top:18px">Packlistan är tom. Välj <b>Planera</b> och skanna etiketterna, eller lägg till från lagret.</div>`;renderAdd();return}
+  let html="";
+  if(mode!=="plan"&&groupBy==="pall"){
+    for(let p=1;p<=Math.max(np,mode==="ut"?activePall:0);p++){const ids=pallIds(j,p);const back=ids.filter(i=>on(j.in,i)).length;
+      html+=`<div class="pall ${mode==="ut"&&p===activePall?"active":""}"><div class="ph"><span class="pn">PALL ${p}</span><span class="muted small mono">${ids.length} st${mode==="in"?` · ${back} tillbaka`:""}</span></div>
+        ${ids.length?groupHtml(j,ids,false):`<p class="muted small" style="margin:6px 0 0">Tom. ${mode==="ut"?"Välj pallen och skanna.":""}</p>`}</div>`}
+    const loose=s.ids.filter(i=>!on(j.ut,i)||!pallOf(j,i));
+    if(loose.length)html+=`<div class="pall loose"><div class="ph"><span class="pn" style="font-size:20px">${mode==="ut"?"Ej packat":"Utan pall"}</span><span class="muted small mono">${loose.length} st</span></div>${groupHtml(j,loose,false)}</div>`;
+  }else html+=groupHtml(j,s.ids,true);
+  html+=`<div class="legend"><span><i style="border:1.5px dashed var(--line)"></i>Kvar att packa</span><span><i style="background:var(--tally)"></i>Packad</span><span><i style="background:var(--ok-bg);border:1.5px solid var(--ok)"></i>Tillbaka</span></div>`;
+  $("#plist").innerHTML=html;lastFlash=null;renderAdd();
+}
+function groupHtml(j,ids,withCats){
   const groups={};
-  for(const id of s.ids){const it=items.get(id)||{produkt:"?"},p=prods.get(it.produkt)||{namn:it.benamning||"Okänd enhet",kategori:"Övrigt",nr:9999},k=p.kategori||"Övrigt";
+  for(const id of ids){const it=items.get(id)||{produkt:"?"},p=prods.get(it.produkt)||{namn:it.benamning||"Okänd enhet",kategori:"Övrigt",nr:9999},k=withCats?(p.kategori||"Övrigt"):"";
     (groups[k]||={});(groups[k][it.produkt]||={p,pid:it.produkt,ids:[]}).ids.push(id)}
   let html="";
   for(const c of Object.keys(groups).sort(catSort)){
-    html+=`<div class="cat"><h2>${esc(c)}</h2>`;
+    html+=`<div class="cat" ${withCats?"":'style="margin-top:4px"'}>${withCats?`<h2>${esc(c)}</h2>`:""}`;
     for(const g of Object.values(groups[c]).sort((a,b)=>(a.p.nr||0)-(b.p.nr||0))){
       const target=mode==="in"?g.ids.filter(i=>on(j.ut,i)):g.ids;
       const done=mode==="in"?target.filter(i=>on(j.in,i)).length:g.ids.filter(i=>on(j.ut,i)).length;
@@ -278,10 +335,15 @@ function updateJob(){
       const note=(j.noter||{})[g.pid];
       html+=`<div class="prod ${cls}"><div class="name">${esc(g.p.namn)} ${HOME.has(g.p.status)?"":statusPill(g.p.status)}</div><div class="count">${mode==="plan"?g.ids.length+" st":done+"/"+target.length}</div>
         ${note?`<div class="note">${esc(note)}</div>`:""}
-        <div class="units">${g.ids.map(id=>{const st=on(j.in,id)&&on(j.ut,id)?"in":on(j.ut,id)?"ut":"";return`<button class="unit ${st} ${id===lastFlash?"flash":""}" data-id="${id}" title="${mode==="plan"?"Ta bort från packlistan":"Bocka av eller ångra"}">${id}${items.get(id)?.parti?" ×"+items.get(id).parti:""}</button>`}).join("")}</div></div>`}
+        <div class="units">${g.ids.map(id=>{const st=on(j.in,id)&&on(j.ut,id)?"in":on(j.ut,id)?"ut":"",pn=mode!=="plan"&&withCats&&on(j.ut,id)?pallOf(j,id):0;
+          return`<button class="unit ${st} ${id===lastFlash?"flash":""}" data-id="${id}" title="${mode==="plan"?"Ta bort från packlistan":mode==="ut"&&!on(j.ut,id)?"Packa på pall "+activePall:"Bocka av eller ångra"}">${id}${items.get(id)?.parti?" ×"+items.get(id).parti:""}${pn?`<span class="pb">P${pn}</span>`:""}</button>`}).join("")}</div></div>`}
     html+=`</div>`}
-  html+=`<div class="legend"><span><i style="border:1.5px dashed var(--line)"></i>Kvar att packa</span><span><i style="background:var(--tally)"></i>Packad</span><span><i style="background:var(--ok-bg);border:1.5px solid var(--ok)"></i>Tillbaka</span></div>`;
-  $("#plist").innerHTML=html;lastFlash=null;renderAdd();
+  return html;
+}
+function setPall(n){
+  const j=jobs.get(jobOpen);if(!j||n<1)return;activePall=n;
+  if(n>pallCount(j))upd("jobs/"+jobOpen,{pallar:n}).catch(()=>{});
+  feedback("ok","PALL "+n,`Skanna det som ska på pall ${n}.`);updateJob();
 }
 function feedback(kind,title,detail,actions){
   const fb=$("#fb");if(!fb)return;fb.className="fb "+kind;
@@ -293,22 +355,28 @@ function feedback(kind,title,detail,actions){
 }
 function handleScan(raw){
   const id=normalize(raw),j=jobs.get(jobOpen);if(!j)return;const path="jobs/"+jobOpen;
+  const pc=pallCode(raw);
+  if(pc){if(mode!=="ut"){feedback("warn","PALL "+pc,"Pallsedlar används i läget Packa ut.");return}setPall(pc);return}
   if(!items.has(id)){feedback("err",id,"Koden finns inte i lagret.");return}
   const name=itemName(id)+unitLabel(id),inList=on(j.lista,id);lastFlash=id;
   if(mode==="plan"){if(inList){feedback("warn",id,name+" finns redan i packlistan.");updateJob();return}
     const o=whereOut(id,jobOpen);upd(path,{lista:{[id]:true}}).catch(()=>{});feedback(o?"warn":"ok",id,name+(o?` · tillagd, men står som ute på ${o.j.namn}`:" · tillagd"));return}
   if(mode==="ut"){
-    if(!inList){feedback("warn",id,name+" finns inte i packlistan.",[{label:"Lägg till och bocka av",run:()=>{upd(path,{lista:{[id]:true},ut:{[id]:Date.now()}}).catch(()=>{});feedback("ok",id,name+" · tillagd och packad")}}]);return}
-    if(on(j.ut,id)){feedback("warn",id,name+" är redan packad.");updateJob();return}
-    const o=whereOut(id,jobOpen);upd(path,{ut:{[id]:Date.now()}}).catch(()=>{});feedback(o?"warn":"ok",id,name+(o?` · packad, men står som ute på ${o.j.namn}`:" · packad"));return}
+    const P=activePall||1,pd=P>pallCount(j)?{pallar:P}:{};
+    if(!inList){feedback("warn",id,name+" finns inte i packlistan.",[{label:`Lägg till och packa på pall ${P}`,run:()=>{upd(path,{lista:{[id]:true},ut:{[id]:Date.now()},pall:{[id]:P},...pd}).catch(()=>{});feedback("ok",id,name+` · tillagd, pall ${P}`)}}]);return}
+    if(on(j.ut,id)){const cur=pallOf(j,id);
+      if(cur===P){feedback("warn",id,name+` ligger redan på pall ${P}.`);updateJob();return}
+      feedback("warn",id,name+(cur?` ligger redan på pall ${cur}.`:" är redan packad, utan pall."),[{label:`Flytta till pall ${P}`,run:()=>{upd(path,{pall:{[id]:P},...pd}).catch(()=>{});feedback("ok",id,name+` · flyttad till pall ${P}`)}}]);updateJob();return}
+    const o=whereOut(id,jobOpen);upd(path,{ut:{[id]:Date.now()},pall:{[id]:P},...pd}).catch(()=>{});feedback(o?"warn":"ok",id,name+(o?` · pall ${P}, men står som ute på ${o.j.namn}`:` · pall ${P}`));return}
   if(!on(j.ut,id)){const o=whereOut(id,jobOpen);feedback("warn",id,name+(o?` hör till jobbet ${o.j.namn}.`:" är inte packad på det här jobbet."));return}
   if(on(j.in,id)){feedback("warn",id,name+" är redan inskannad.");updateJob();return}
   upd(path,{in:{[id]:Date.now()}}).catch(()=>{});feedback("ok",id,name+" · tillbaka");
 }
 function toggleUnit(id){
   const j=jobs.get(jobOpen),path="jobs/"+jobOpen;
-  if(mode==="plan"){upd(path,{lista:{[id]:null},ut:{[id]:null},in:{[id]:null}}).catch(()=>{});toast(id+" togs bort från packlistan");return}
-  if(mode==="ut"){upd(path,{ut:{[id]:on(j.ut,id)?null:Date.now()},in:{[id]:null}}).catch(()=>{});return}
+  if(mode==="plan"){upd(path,{lista:{[id]:null},ut:{[id]:null},in:{[id]:null},pall:{[id]:null}}).catch(()=>{});toast(id+" togs bort från packlistan");return}
+  if(mode==="ut"){const P=activePall||1;if(on(j.ut,id))upd(path,{ut:{[id]:null},in:{[id]:null},pall:{[id]:null}}).catch(()=>{});
+    else{upd(path,{ut:{[id]:Date.now()},pall:{[id]:P},...(P>pallCount(j)?{pallar:P}:{})}).catch(()=>{});toast(`${id} packad på pall ${P}`)}return}
   if(!on(j.ut,id)){toast(id+" är inte packad");return}upd(path,{in:{[id]:on(j.in,id)?null:Date.now()}}).catch(()=>{});
 }
 function renderAdd(){
@@ -326,8 +394,30 @@ function renderAdd(){
 }
 function copyList(){
   const j=jobs.get(jobOpen),s=stats(j);const lines=[`${j.namn} ${j.datum||""} ${j.plats||""}`.trim(),""];
-  for(const id of s.ids)lines.push(`${on(j.in,id)?"[åter]":on(j.ut,id)?"[ut]  ":"[ ]   "} ${id}  ${itemName(id)}${unitLabel(id)}`);
+  const np=pallCount(j),row=id=>`${on(j.in,id)?"[åter]":on(j.ut,id)?"[ut]  ":"[ ]   "} ${id}  ${itemName(id)}${unitLabel(id)}`;
+  if(np){for(let p=1;p<=np;p++){const ids=pallIds(j,p);lines.push(`PALL ${p} (${ids.length} st)`,...ids.map(row),"")}
+    const loose=s.ids.filter(i=>!on(j.ut,i)||!pallOf(j,i));if(loose.length)lines.push(`EJ PÅ PALL (${loose.length} st)`,...loose.map(row))}
+  else for(const id of s.ids)lines.push(row(id));
   navigator.clipboard.writeText(lines.join("\n")).then(()=>toast("Packlistan kopierades"),()=>toast("Kunde inte kopiera"));
+}
+
+/* ---------- pallsedlar ---------- */
+function sheetHtml(j,p){
+  const ids=pallIds(j,p),meta=[fmtDate(j.datum),j.plats].filter(Boolean).join(" · ");
+  return`<div class="sheet"><div class="top"><div>${LOGO}<div class="big">PALL ${p}</div><div class="job">${esc(j.namn||"")}</div><div style="color:#555">${esc(meta)}${meta?" · ":""}${ids.length} kolli</div></div><div class="qr">${qrSvg("PALL-"+p)}</div></div>
+    <table><thead><tr><th style="width:7.5em">ID</th><th>Utrustning</th></tr></thead><tbody>${ids.map(i=>`<tr><td style="font-family:monospace;font-weight:700">${i}</td><td>${esc(itemName(i)+unitLabel(i))}</td></tr>`).join("")||`<tr><td colspan="2" style="color:#777">Inget packat på pallen än.</td></tr>`}</tbody></table></div>`;
+}
+function renderSheets(){
+  const v=$("#view"),j=jobs.get(jobOpen);
+  if(!j){v.innerHTML=ready.j?`<section class="empty">Jobbet finns inte. <a href="#jobb">Till jobben</a></section>`:`<section class="empty">Hämtar jobb…</section>`;return}
+  if(!ready.i||!ready.p){v.innerHTML=`<section class="empty">Hämtar lagret…</section>`;return}
+  const np=pallCount(j);
+  v.innerHTML=`<section><a href="#job-${esc(jobOpen)}" class="muted noprint" style="text-decoration:none">← ${esc(j.namn||"Jobbet")}</a><h1 style="margin-top:6px">Pallsedlar</h1>
+    <p class="muted noprint" style="margin:6px 0 0;max-width:70ch">En sedel per pall med stort pallnummer, jobb och innehåll. QR-koden (PALL-1, PALL-2 …) byter pall i läget Packa ut när den skannas. Skriv ut en sida per pall, eller kopiera pallarna till Katasymbol.</p>
+    <div class="filters noprint"><button class="primary" id="sdl" ${np?"":"disabled"}>Skriv ut</button><button id="skata" ${np?"":"disabled"}>Kopiera pallar för Katasymbol</button></div>
+    <div class="sheets">${np?Array.from({length:np},(_,k)=>sheetHtml(j,k+1)).join(""):`<div class="empty">Inga pallar än. Gå till jobbet, välj Packa ut och skapa pall 1.</div>`}</div></section>`;
+  $("#skata").addEventListener("click",()=>navigator.clipboard.writeText(["ID;Benämning",...Array.from({length:np},(_,k)=>`PALL-${k+1};Pall ${k+1} ${(j.namn||"").replace(/;/g,",")}`)].join("\n")).then(()=>toast("Pallarna kopierades"),()=>toast("Kunde inte kopiera")));
+  $("#sdl").addEventListener("click",()=>window.print());
 }
 
 /* ---------- lager ---------- */
