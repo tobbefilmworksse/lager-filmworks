@@ -205,7 +205,8 @@ let tt;function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clea
 let ac=null;function beep(k){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.frequency.value=k==="ok"?1320:k==="warn"?660:220;o.type=k==="err"?"square":"sine";const d=k==="ok"?.12:.35;g.gain.setValueAtTime(.12,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.start();o.stop(ac.currentTime+d)}catch(e){}}
 
 /* hjälpare */
-function normalize(raw){let s=String(raw).trim();const h=s.indexOf("#");if(/^https?:/i.test(s)&&h>=0)s=s.slice(h+1);s=decodeURIComponent(s).toUpperCase();let m=s.match(/^FW\W?(\d{1,4})$/);if(m)return"FW-"+m[1].padStart(4,"0");m=s.match(/^(\d{1,4})$/);if(m)return"FW-"+m[1].padStart(4,"0");return s}
+/* handskannrar med fel tangentbordslayout kan göra # till ' eller liknande, så FW-numret läses från slutet av koden */
+function normalize(raw){let s=String(raw).trim();const h=s.indexOf("#");if(/^https?:/i.test(s)&&h>=0)s=s.slice(h+1);try{s=decodeURIComponent(s)}catch(e){}s=s.toUpperCase();let m=s.match(/(?:^|[^A-Z0-9])FW\W{0,2}(\d{1,4})\W*$/)||s.match(/^FW\W{0,2}(\d{1,4})$/);if(m)return"FW-"+m[1].padStart(4,"0");m=s.match(/^(\d{1,4})$/);if(m)return"FW-"+m[1].padStart(4,"0");return s}
 const on=(m,id)=>!!(m&&m[id]);
 /* pallar: j.pall = {FW-id: pallnummer}, j.pallar = antal skapade pallar */
 function pallCode(raw){const m=String(raw).trim().toUpperCase().match(/^(?:PALL|PL|P)\W?(\d{1,3})$/);return m?+m[1]:0}
