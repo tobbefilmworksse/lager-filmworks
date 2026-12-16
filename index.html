@@ -339,7 +339,7 @@ function groupHtml(j,ids,withCats){
       html+=`<div class="prod ${cls}"><div class="name">${esc(g.p.namn)} ${HOME.has(g.p.status)?"":statusPill(g.p.status)}</div><div class="count">${mode!=="plan"&&rest(j,g.ids).length>1?`<button class="mini packall" data-ids="${rest(j,g.ids).join(",")}">${mode==="ut"?"Packa":"Bocka"} alla ${rest(j,g.ids).length}</button> `:""}${mode==="plan"?g.ids.length+" st":done+"/"+target.length}</div>
         ${note?`<div class="note">${esc(note)}</div>`:""}
         <div class="units">${g.ids.map(id=>{const st=on(j.in,id)&&on(j.ut,id)?"in":on(j.ut,id)?"ut":"",pn=mode!=="plan"&&withCats&&on(j.ut,id)?pallOf(j,id):0;
-          return`<button class="unit ${st} ${id===lastFlash?"flash":""}" data-id="${id}" title="${mode==="plan"?"Ta bort från packlistan":mode==="ut"&&!on(j.ut,id)?"Packa på pall "+activePall:"Bocka av eller ångra"}">${id}${items.get(id)?.parti?" ×"+items.get(id).parti:""}${pn?`<span class="pb">P${pn}</span>`:""}</button>`}).join("")}</div></div>`}
+          return`<button class="unit ${st} ${id===lastFlash?"flash":""}" data-id="${id}" title="${mode==="plan"?"Ta bort från packlistan":mode==="ut"&&(!on(j.ut,id)||on(j.in,id))?"Packa på pall "+activePall:"Bocka av eller ångra"}">${id}${items.get(id)?.parti?" ×"+items.get(id).parti:""}${pn?`<span class="pb">P${pn}</span>`:""}</button>`}).join("")}</div></div>`}
     html+=`</div>`}
   return html;
 }
@@ -375,6 +375,9 @@ function handleScan(raw){
   if(mode==="ut"){
     const P=activePall||1,pd=P>pallCount(j)?{pallar:P}:{};
     if(!inList){feedback("warn",id,name+" finns inte i packlistan.",[{label:`Lägg till och packa på pall ${P}`,run:()=>{upd(path,{lista:{[id]:true},ut:{[id]:Date.now()},pall:{[id]:P},...pd}).catch(()=>{});feedback("ok",id,name+` · tillagd, pall ${P}`)}}]);return}
+    if(on(j.ut,id)&&on(j.in,id)){const prev={ut:j.ut[id],in:j.in[id],pall:pallOf(j,id)||null};
+      upd(path,{in:{[id]:null},ut:{[id]:Date.now()},pall:{[id]:P},...pd}).catch(()=>{});
+      feedback("ok",id,name+` · var urpackad, packad igen på pall ${P}`,[{label:"Ångra",run:()=>{upd(path,{ut:{[id]:prev.ut},in:{[id]:prev.in},pall:{[id]:prev.pall}}).catch(()=>{});feedback("ok",id,name+" · ångrat, står som urpackad igen")}}]);return}
     if(on(j.ut,id)){const cur=pallOf(j,id);
       if(cur===P){feedback("warn",id,name+` ligger redan på pall ${P}.`);updateJob();return}
       feedback("warn",id,name+(cur?` ligger redan på pall ${cur}.`:" är redan packad, utan pall."),[{label:`Flytta till pall ${P}`,run:()=>{upd(path,{pall:{[id]:P},...pd}).catch(()=>{});feedback("ok",id,name+` · flyttad till pall ${P}`)}}]);updateJob();return}
@@ -387,7 +390,7 @@ function toggleUnit(id){
   const j=jobs.get(jobOpen),path="jobs/"+jobOpen,name=itemName(id)+unitLabel(id);lastFlash=id;
   if(mode==="plan"){upd(path,{lista:{[id]:null},ut:{[id]:null},in:{[id]:null},pall:{[id]:null}}).catch(()=>{});toast(id+" togs bort från packlistan");return}
   if(mode==="ut"){
-    if(!on(j.ut,id)){handleScan(id);return}
+    if(!on(j.ut,id)||on(j.in,id)){handleScan(id);return}
     const cur=pallOf(j,id),P=activePall||1,acts=[{label:"Ångra packningen",run:()=>{upd(path,{ut:{[id]:null},in:{[id]:null},pall:{[id]:null}}).catch(()=>{});feedback("ok",id,name+" · inte längre packad")}}];
     if(cur!==P)acts.unshift({label:`Flytta till pall ${P}`,run:()=>{upd(path,{pall:{[id]:P},...(P>pallCount(j)?{pallar:P}:{})}).catch(()=>{});feedback("ok",id,name+` · flyttad till pall ${P}`)}});
     feedback("warn",id,name+(cur?` ligger på pall ${cur}.`:" är packad."),acts);updateJob();return}
