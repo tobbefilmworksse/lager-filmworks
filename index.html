@@ -16,7 +16,7 @@
 :root{color-scheme:light dark;
  --bg:light-dark(#F4F4F2,#0F0F0F);--surface:light-dark(#FFFFFF,#1A1A1A);--sunk:light-dark(#E9E9E6,#141414);--line:light-dark(#D6D6D1,#2C2C2C);
  --ink:light-dark(#111111,#EDEDEA);--muted:light-dark(#5E5E59,#9C9C96);--band:#111111;--band-ink:#FFFFFF;
- --tally:light-dark(#D9241A,#FF4A3D);--on-tally:#FFFFFF;--ok:light-dark(#1D7A45,#4CC781);--ok-bg:light-dark(#E1F2E7,#13291C);
+ --tally:light-dark(#D9241A,#FF4A3D);--on-tally:#FFFFFF;--ok:light-dark(#1D7A45,#4CC781);--ok-bg:light-dark(#E1F2E7,#13291C);--okfill:light-dark(#1D7A45,#2E9E5E);
  --warn:light-dark(#8F5200,#F2AC47);--warn-bg:light-dark(#FCEFD9,#2C2110);--err:light-dark(#B3261E,#FF6B60);--err-bg:light-dark(#FBE4E2,#311513);
  --body:"Archivo",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;--r:10px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -100,9 +100,9 @@ nav a[aria-current=page]{background:#fff;color:#111}
 .prod.done .count{color:var(--ok)}.prod.missing .count{color:var(--warn)}
 .units{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .unit{font:700 13px var(--mono);min-height:40px;padding:4px 10px;cursor:pointer;border-radius:6px;border:1.5px dashed var(--line);background:transparent;color:var(--muted)}
-.unit.ut{border:1.5px solid var(--tally);background:var(--tally);color:var(--on-tally)}
-.unit.in{border:1.5px solid var(--ok);background:var(--ok-bg);color:var(--ok)}
-.unit:hover{border-color:var(--ink);color:var(--ink)}.unit.ut:hover,.unit.in:hover{color:inherit}
+.unit.nej{border:1.5px solid var(--tally);background:var(--tally);color:var(--on-tally)}
+.unit.ja{border:1.5px solid var(--okfill);background:var(--okfill);color:#fff}
+.unit:hover{border-color:var(--ink)}.unit.ja:hover,.unit.nej:hover{color:inherit}
 .packall{min-height:32px!important;padding:2px 10px!important;font:600 13px var(--body)!important;vertical-align:middle}
 .unit.flash{animation:fl .9s ease-out}@keyframes fl{0%{transform:scale(1.2)}100%{transform:scale(1)}}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--muted);margin-top:12px}
@@ -126,7 +126,7 @@ nav a[aria-current=page]{background:#fff;color:#111}
 .pall .pn{font:800 26px/1 var(--mono)}
 .pall.loose{border-style:dashed;background:transparent}
 .unit .pb{font:700 11px var(--mono);margin-left:6px;padding:1px 5px;border-radius:4px;background:rgba(0,0,0,.25)}
-.unit:not(.ut):not(.in) .pb{background:var(--sunk)}
+.unit:not(.ja):not(.nej) .pb{background:var(--sunk)}
 @media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}.side{position:static}.newjob{grid-template-columns:1fr 1fr}.newjob>:first-child{grid-column:1/-1}}
 @media(max-width:600px){.summary{gap:6px}.stat{padding:10px}.modes{width:100%}.modes button{flex:1;padding:8px 6px}}
 </style>
@@ -321,7 +321,7 @@ function updateJob(){
     const loose=s.ids.filter(i=>!on(j.ut,i)||!pallOf(j,i));
     if(loose.length)html+=`<div class="pall loose"><div class="ph"><span class="pn" style="font-size:20px">${mode==="ut"?"Ej packat":"Utan pall"}</span><span class="muted small mono">${loose.length} st</span></div>${groupHtml(j,loose,false)}</div>`;
   }else html+=groupHtml(j,s.ids,true);
-  html+=`<div class="legend"><span><i style="border:1.5px dashed var(--line)"></i>Kvar att packa</span><span><i style="background:var(--tally)"></i>Packad</span><span><i style="background:var(--ok-bg);border:1.5px solid var(--ok)"></i>Tillbaka</span></div>`;
+  html+=`<div class="legend"><span><i style="background:var(--okfill)"></i>Packad</span><span><i style="background:var(--tally)"></i>Ej packad${mode==="ut"?" · tryck för att växla":""}</span></div>`;
   $("#plist").innerHTML=html;lastFlash=null;renderAdd();
 }
 function groupHtml(j,ids,withCats){
@@ -338,8 +338,8 @@ function groupHtml(j,ids,withCats){
       const note=(j.noter||{})[g.pid];
       html+=`<div class="prod ${cls}"><div class="name">${esc(g.p.namn)} ${HOME.has(g.p.status)?"":statusPill(g.p.status)}</div><div class="count">${mode!=="plan"&&rest(j,g.ids).length>1?`<button class="mini packall" data-ids="${rest(j,g.ids).join(",")}">${mode==="ut"?"Packa":"Bocka"} alla ${rest(j,g.ids).length}</button> `:""}${mode==="plan"?g.ids.length+" st":done+"/"+target.length}</div>
         ${note?`<div class="note">${esc(note)}</div>`:""}
-        <div class="units">${g.ids.map(id=>{const st=on(j.in,id)&&on(j.ut,id)?"in":on(j.ut,id)?"ut":"",pn=mode!=="plan"&&withCats&&on(j.ut,id)?pallOf(j,id):0;
-          return`<button class="unit ${st} ${id===lastFlash?"flash":""}" data-id="${id}" title="${mode==="plan"?"Ta bort från packlistan":mode==="ut"&&(!on(j.ut,id)||on(j.in,id))?"Packa på pall "+activePall:"Bocka av eller ångra"}">${id}${items.get(id)?.parti?" ×"+items.get(id).parti:""}${pn?`<span class="pb">P${pn}</span>`:""}</button>`}).join("")}</div></div>`}
+        <div class="units">${g.ids.map(id=>{const st=on(j.ut,id)&&!on(j.in,id)?"ja":"nej",pn=mode!=="plan"&&withCats&&on(j.ut,id)?pallOf(j,id):0;
+          return`<button class="unit ${st} ${id===lastFlash?"flash":""}" data-id="${id}" title="${mode==="plan"?"Ta bort från packlistan":mode==="ut"&&(!on(j.ut,id)||on(j.in,id))?"Packa på pall "+activePall:"Tryck för att växla packad / ej packad"}">${id}${items.get(id)?.parti?" ×"+items.get(id).parti:""}${pn?`<span class="pb">P${pn}</span>`:""}</button>`}).join("")}</div></div>`}
     html+=`</div>`}
   return html;
 }
@@ -391,12 +391,13 @@ function toggleUnit(id){
   if(mode==="plan"){upd(path,{lista:{[id]:null},ut:{[id]:null},in:{[id]:null},pall:{[id]:null}}).catch(()=>{});toast(id+" togs bort från packlistan");return}
   if(mode==="ut"){
     if(!on(j.ut,id)||on(j.in,id)){handleScan(id);return}
-    const cur=pallOf(j,id),P=activePall||1,acts=[{label:"Ångra packningen",run:()=>{upd(path,{ut:{[id]:null},in:{[id]:null},pall:{[id]:null}}).catch(()=>{});feedback("ok",id,name+" · inte längre packad")}}];
-    if(cur!==P)acts.unshift({label:`Flytta till pall ${P}`,run:()=>{upd(path,{pall:{[id]:P},...(P>pallCount(j)?{pallar:P}:{})}).catch(()=>{});feedback("ok",id,name+` · flyttad till pall ${P}`)}});
-    feedback("warn",id,name+(cur?` ligger på pall ${cur}.`:" är packad."),acts);updateJob();return}
+    const prev={ut:j.ut[id],pall:pallOf(j,id)||null};
+    upd(path,{ut:{[id]:null},in:{[id]:null},pall:{[id]:null}}).catch(()=>{});
+    feedback("ok",id,name+" · inte längre packad",[{label:"Ångra",run:()=>{upd(path,{ut:{[id]:prev.ut},pall:{[id]:prev.pall}}).catch(()=>{});feedback("ok",id,name+" · packad igen")}}]);return}
   if(!on(j.ut,id)){feedback("warn",id,name+" är inte packad på det här jobbet.");return}
   if(!on(j.in,id)){handleScan(id);return}
-  feedback("warn",id,name+" är redan tillbaka.",[{label:"Ångra",run:()=>{upd(path,{in:{[id]:null}}).catch(()=>{});feedback("ok",id,name+" · inte tillbaka")}}]);updateJob();
+  const prevIn=j.in[id];upd(path,{in:{[id]:null}}).catch(()=>{});
+  feedback("ok",id,name+" · inte tillbaka, räknas som packad",[{label:"Ångra",run:()=>{upd(path,{in:{[id]:prevIn}}).catch(()=>{});feedback("ok",id,name+" · tillbaka")}}]);
 }
 function renderAdd(){
   const el=$("#addlist");if(!el)return;const j=jobs.get(jobOpen);if(!j)return;
